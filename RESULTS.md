@@ -104,3 +104,91 @@ Observations:
   FuelEU articles are nearly equal (0.856-0.859). Planned fix: translate non-English queries
   for the BM25 leg once an LLM is available (Phase 3). Raising rerank_top_n to 30 also fixes it,
   but choosing a parameter on one dev query would be overfitting; decided in Phase 4.
+
+## Phase 3: Grounded answering
+
+Model: `claude-opus-5-5` (effort `medium` for answers, `low` for query translation), server-side
+refusal fallback enabled (`fallbacks: "default"`). Command: `uv run marcopilot ask "..."`.
+
+### Relevance threshold calibration (dev set, no translation)
+
+Top cross-encoder score per query, `uv run marcopilot retrieval-check --scores`:
+
+| Query | In scope | Correct @1 | Top score |
+|---|---|---|---:|
+| d01 d10 d04 d06 d05 d07 d09 | yes | yes | 10.84 to 9.56 |
+| d12 d03 d13 d02 d11 d14 | yes | yes | 8.42 to 4.57 |
+| d17 | yes | **no** | 4.40 |
+| o01 (SOLAS lifeboats) | **no** | - | 0.94 |
+| d15 (Greek, UKC) | yes | yes | 0.90 |
+| o05 (Greek, SOLAS lifeboats) | **no** | - | 0.66 |
+| d16 (Greek, call the Master) | yes | yes | 0.48 |
+| d08 (oxygen before entry) | yes | yes | 0.38 |
+| o04 (ISPS level 2) | **no** | - | -0.46 |
+| d18 (Greek, noon report checks) | yes | yes | -0.62 |
+| o03 (IMDG), o06 (Greek, MLC rest), o02 (MLC rest) | **no** | - | -1.36 to -3.19 |
+
+In-scope and out-of-scope queries overlap between about -0.6 and +0.9, so no threshold separates
+them. Decision: `min_rerank_score = -1.0` keeps every in-scope dev query and stops 3 of 6
+out-of-scope queries before any LLM call; the rest must be refused by the LLM ("not_found").
+The asymmetry justifies a low threshold: a wrong refusal loses a correct answer, while a passed
+out-of-scope query only costs one LLM call that should end in "not found".
+
+### Live answers (2026-10-29)
+
+Model `claude-opus-5-5`, effort `medium`. Latency is wall-clock for the whole CLI command,
+including loading both local models (cold start) and the translation call.
+
+| Question | Expected behaviour | Status | Claims verified | Tokens in / out | Cost | Latency |
+|---|---|---|---:|---|---:|---:|
+| "Πόσο καιρό φυλάσσεται το Bunker Delivery Note;" | answer from SMS-OP-03 §5, in Greek | answered | 3/3 | 3 624 / 1 276 | $0.040 | 51 s |
+| "Does the EU MRV Regulation apply to a 3000 GT general cargo ship?" | yes from 2025, Art. 2(1a), amendment caveat | answered | 3/3 | 4 647 / 707 | $0.033 | 55 s |
+| "Πόσες σωσίβιες λέμβους ... SOLAS;" (out of scope) | refuse | not_found | - | 3 005 / 344 | $0.019 | 43 s |
+| "Σε ποια πλοία εφαρμόζεται ο FuelEU Maritime;" (run 1) | Art. 2(1): above 5 000 GT | **partial** | 5/5 | 5 169 / 2 385 | $0.068 | 65 s |
+| same question (run 2) | | **partial** | 5/5 | 5 169 / 1 997 | $0.061 | 64 s |
+
+Observations:
+
+- All 16 claims across the five answers cite a passage that was actually provided and quote it
+  verbatim (code-verified). No invented citations.
+- The out-of-scope SOLAS question passed the relevance threshold (it shares vocabulary with an
+  AIS / navigation-equipment passage) and was refused by the model, which named what the
+  passages do cover. This is the second gate working as designed.
+- The BDN answer combined the company procedure (3 years on board) with EU MRV Annex I (the
+  MARPOL Annex VI 3-year rule) and FuelEU Art. 7 (5-year company record keeping), and labelled
+  which is company policy and which is regulation.
+- **Finding: unit-level retrieval hits can hide a missing paragraph.** The FuelEU scope question
+  retrieved Article 2 paragraphs (6)-(7) (exclusions) but not paragraph (1) (the 5 000 GT
+  threshold), which lives in a different chunk of the same article. The model answered
+  "partial" and stated that Art. 2(1) and the exact threshold were missing, instead of filling
+  the gap from its own knowledge. Grounding held; recall did not. The dev metric counted this
+  as a hit because it scores at unit (Article) level. Phase 4 will (a) score retrieval at
+  paragraph level for the golden set and (b) compare a "unit expansion" configuration that
+  also passes the sibling chunks of a retrieved article.
+- The same question asked twice produced the same status and verified citations but a
+  different selection of claims: answers are not deterministic (sampling parameters cannot be
+  set on this model). Phase 4 metrics should be read with that variance in mind.
+- Caveats are partly duplicated (model caveat in Greek plus metadata caveat in English for the
+  same fact), and metadata caveats are always in English.
+- Latency of 43-65 s per question is too slow for interactive use. It includes cold-loading two
+  local models in every CLI call, a translation call, ~3.5 s of CPU re-ranking and the answer
+  call (adaptive thinking). To be broken down by component in Phase 4; levers are lower effort,
+  a smaller model, streaming, and keeping models loaded in the Streamlit app.
+
+### Retrieval with query translation (dev set)
+
+`uv run marcopilot retrieval-check --translate` (Greek queries translated with effort `low`):
+
+| Mode | Lang | hit@1 | hit@5 | MRR | Change vs. no translation |
+|---|---|---:|---:|---:|---|
+| bm25 | el | 1.00 | 1.00 | 1.00 | hit@5 0.33 -> 1.00 |
+| bm25 | all | 0.83 | 0.94 | 0.87 | hit@5 0.72 -> 0.94 |
+| dense | el | 0.67 | 0.67 | 0.67 | unchanged (uses original query by design) |
+| hybrid | el | 0.67 | 0.67 | 0.67 | unchanged |
+| hybrid_rerank | all | 1.00 | 1.00 | 1.00 | hit@5 0.94 -> 1.00 (d17 fixed) |
+
+Translation makes BM25 work for Greek questions and fixes d17 for the full pipeline. Plain
+hybrid does not improve for Greek because fusion still mixes in the weaker dense ranking;
+the cross-encoder, which now reads the English query, is what recovers the right passage.
+A perfect score on 18 queries written during development is not a quality claim, and d17
+shows that a unit-level "hit" can still miss the paragraph that holds the answer.

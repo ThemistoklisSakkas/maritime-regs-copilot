@@ -52,11 +52,28 @@ class ChunkingConfig(_StrictModel):
         return self
 
 
+Effort = Literal["low", "medium", "high", "xhigh", "max"]
+
+
 class LLMConfig(_StrictModel):
     provider: Literal["anthropic", "ollama"] = "anthropic"
-    anthropic_model: str = "claude-sonnet-5-5"
+    anthropic_model: str = "claude-opus-5-5"
+    answer_effort: Effort = "medium"
+    translation_effort: Effort = "low"
+    max_tokens: int = Field(default=8000, gt=0)
+    use_fallbacks: bool = True  # re-run a safety-classifier refusal on Anthropic's fallback model
+    price_input_per_mtok: float = Field(default=4.0, ge=0)  # USD, for cost reporting only
+    price_output_per_mtok: float = Field(default=20.0, ge=0)
     ollama_model: str = "qwen2.5:3b"
     ollama_base_url: str = "http://localhost:11434"
+
+
+class AnsweringConfig(_StrictModel):
+    translate_queries: bool = True  # translate non-English questions for the BM25 + rerank legs
+    # Below this cross-encoder score the best passage is treated as irrelevant and the system
+    # answers "not found" without calling the LLM. Calibrated on the dev set (see RESULTS.md).
+    min_rerank_score: float = -1.0
+    max_sources: int = Field(default=5, gt=0)
 
 
 RetrievalMode = Literal["bm25", "dense", "hybrid", "hybrid_rerank"]
@@ -86,6 +103,7 @@ class AppConfig(_StrictModel):
     paths: PathsConfig = PathsConfig()
     chunking: ChunkingConfig = ChunkingConfig()
     retrieval: RetrievalConfig = RetrievalConfig()
+    answering: AnsweringConfig = AnsweringConfig()
     llm: LLMConfig = LLMConfig()
 
 

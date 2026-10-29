@@ -5,7 +5,7 @@ SMS procedures **only from loaded documents**, with an exact citation for every 
 (`[Source, Regulation/Article, page]`), and says "not found in the loaded documents" instead
 of guessing.
 
-> Status: Phase 2 (retrieval). Architecture, results and limitations are added phase by phase.
+> Status: Phase 3 (answering). Architecture, results and limitations are added phase by phase.
 
 ## Loaded sources
 
@@ -60,6 +60,30 @@ query ─┬─ BM25 (exact terms, identifiers) ──────┐
 
 Development-set comparison of the four modes is in `RESULTS.md` (Phase 2).
 
+## Answering design
+
+```
+question ─ (Greek? translate for BM25 + rerank) ─ retrieve top 5 ─ drop passages below the
+relevance threshold ─ none left? → "not found" (no LLM call)
+                    ─ LLM (structured JSON): claims + source ids + verbatim quote per claim
+                    ─ code: render citations from metadata, verify every quote verbatim,
+                            add amendment / date / company-document caveats from metadata
+```
+
+- The LLM never writes a citation string. It refers to passages by id (`S1`, `S2`), and the
+  citation `[EU MRV, Article 2(1)-(1b)]` is rendered from chunk metadata, so it cannot be
+  invented or mis-formatted.
+- Each claim carries a quote that must appear verbatim (case/whitespace-insensitive) in a cited
+  passage. Claims that fail are flagged, and an answer with no verified claim is marked
+  `unverified` instead of being shown as an answer.
+- "Not found" has two gates: a cross-encoder relevance threshold (no LLM call) and the model's
+  own `not_found` status when the passages do not answer the question.
+- Amendment, effective-date and "this is company policy, not law" caveats come from metadata,
+  independent of what the model chose to mention.
+- Passages are wrapped as data and the system prompt says to ignore instructions inside them
+  (prompt-injection hygiene for uploaded company documents).
+- Provider is configurable: Claude API (default, `claude-opus-5-5`) or a local Ollama model.
+
 ## Copyright approach
 
 This repository never contains third-party documents. It contains:
@@ -89,6 +113,7 @@ uv run marcopilot show-chunk "eu_ets_maritime::art_3gb"
 uv run marcopilot index        # embed all chunks once (~2-3 min on CPU, then cached)
 uv run marcopilot search "minimum under keel clearance" --ship-type bulk_carrier
 uv run marcopilot retrieval-check   # compare bm25 / dense / hybrid / hybrid_rerank
+uv run marcopilot ask "Πόσο καιρό φυλάσσεται το Bunker Delivery Note;" --show-sources
 ```
 
 ## Roadmap

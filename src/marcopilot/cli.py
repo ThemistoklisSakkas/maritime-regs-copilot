@@ -1,7 +1,7 @@
 """Command-line entry point: `marcopilot <command>`.
 
-Commands: show-config, fetch, ingest, show-chunk, index, search, retrieval-check.
-Later phases add ask, eval and extract.
+Commands: show-config, fetch, ingest, show-chunk, index, search, retrieval-check, ask.
+Later phases add eval and extract.
 """
 
 from __future__ import annotations
@@ -94,19 +94,59 @@ def _index(_: argparse.Namespace) -> int:
     return 0
 
 
-def _search(args: argparse.Namespace) -> int:
+def _filters(args: argparse.Namespace):
     from marcopilot.retrieval.filters import SearchFilters
-    from marcopilot.retrieval.retriever import build_retriever
 
-    config = load_config()
-    filters = SearchFilters(
+    return SearchFilters(
         doc_ids=args.source,
         jurisdictions=args.jurisdiction,
         ship_type=args.ship_type,
         as_of=date.fromisoformat(args.as_of) if args.as_of else None,
     )
+
+
+def _add_filter_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--source", nargs="+", metavar="DOC_ID", help="limit to these documents")
+    parser.add_argument("--jurisdiction", nargs="+", choices=["EU", "US", "IMO", "company"])
+    parser.add_argument("--ship-type", help="e.g. bulk_carrier, product_tanker, passenger")
+    parser.add_argument("--as-of", help="exclude texts applying after this date (YYYY-MM-DD)")
+
+
+def _ask(args: argparse.Namespace) -> int:
+    from marcopilot.answering.answer import Answerer
+    from marcopilot.answering.llm import build_provider, cost_usd
+    from marcopilot.retrieval.retriever import build_retriever
+
+    config = load_config()
+    provider = build_provider(config.llm, load_secrets())
+    answerer = Answerer(build_retriever(config), provider, config.answering, config.llm)
+    result = answerer.answer(args.question, filters=_filters(args))
+
+    print(result.render())
+    print("\n" + "-" * 80)
+    print(f"status: {result.status}   model: {result.model or '-'}   {result.latency_s:.1f} s")
+    if result.translated_query:
+        print(f"search query (translated): {result.translated_query}")
+    print(
+        f"tokens: {result.usage.input_tokens} in / {result.usage.output_tokens} out   "
+        f"cost: ${cost_usd(result.usage, config.llm):.4f}"
+    )
+    if result.claims:
+        verified = sum(c.quote_verified and c.sources_valid for c in result.claims)
+        print(f"claims verified against sources: {verified}/{len(result.claims)}")
+    if args.show_sources:
+        print("\nSources given to the model:")
+        for n, hit in enumerate(result.sources, start=1):
+            print(f"  S{n} {hit.chunk.citation}  rerank={hit.score:.2f}")
+    return 0
+
+
+def _search(args: argparse.Namespace) -> int:
+    from marcopilot.retrieval.retriever import build_retriever
+
+    config = load_config()
     retriever = build_retriever(config)
-    hits = retriever.search(args.query, mode=args.mode, filters=filters, top_k=args.k)
+    hits = retriever.search(args.query, mode=args.mode, filters=_filters(args), top_k=args.k)
     for rank, hit in enumerate(hits, start=1):
         legs = f"bm25 #{hit.bm25_rank or '-'}, dense #{hit.dense_rank or '-'}"
         print(f"{rank}. {hit.chunk.citation}  score={hit.score:.3f}  ({legs})")
@@ -117,12 +157,34 @@ def _search(args: argparse.Namespace) -> int:
     return 0
 
 
+def _translator(config):
+    from marcopilot.answering.llm import build_provider
+    from marcopilot.answering.translate import translate_query
+
+    provider = build_provider(config.llm, load_secrets())
+
+    def translate(question: str) -> str | None:
+        return translate_query(question, provider, config.llm.translation_effort)[0]
+
+    return translate
+
+
 def _retrieval_check(args: argparse.Namespace) -> int:
     from marcopilot.retrieval.devcheck import evaluate, load_dev_queries
     from marcopilot.retrieval.retriever import build_retriever
 
     config = load_config()
-    results = evaluate(build_retriever(config), load_dev_queries(), k=args.k)
+    retriever = build_retriever(config)
+    translator = _translator(config) if args.translate else None
+    if args.scores:
+        from marcopilot.retrieval.devcheck import load_out_of_scope, score_profile
+
+        profile = score_profile(retriever, load_dev_queries(), load_out_of_scope(), translator)
+        print(f"{'query':<7}{'in scope':<10}{'correct@1':<11}{'top rerank score':>17}")
+        for p in sorted(profile, key=lambda p: -p.top_score):
+            print(f"{p.query_id:<7}{p.in_scope!s:<10}{p.correct_at_1!s:<11}{p.top_score:>17.2f}")
+        return 0
+    results = evaluate(retriever, load_dev_queries(), k=args.k, translator=translator)
     header = (
         f"{'mode':<15}{'lang':<6}{'n':>4}{'hit@1':>8}{f'hit@{args.k}':>8}"
         f"{'MRR':>7}{'s/query':>9}  misses"
@@ -170,18 +232,51 @@ def main(argv: list[str] | None = None) -> int:
     search.add_argument("query")
     search.add_argument("--mode", choices=["bm25", "dense", "hybrid", "hybrid_rerank"])
     search.add_argument("-k", type=int, default=5, help="number of results")
-    search.add_argument("--source", nargs="+", metavar="DOC_ID", help="limit to these documents")
-    search.add_argument("--jurisdiction", nargs="+", choices=["EU", "US", "IMO", "company"])
-    search.add_argument("--ship-type", help="e.g. bulk_carrier, product_tanker, passenger")
-    search.add_argument("--as-of", help="exclude texts applying after this date (YYYY-MM-DD)")
+    _add_filter_arguments(search)
     search.set_defaults(handler=_search)
 
     check = commands.add_parser("retrieval-check", help="compare modes on the dev query set")
     check.add_argument("-k", type=int, default=5)
+    check.add_argument("--translate", action="store_true", help="translate Greek queries (API)")
+    check.add_argument("--scores", action="store_true", help="top rerank score per query")
     check.set_defaults(handler=_retrieval_check)
 
+    ask = commands.add_parser("ask", help="answer a question with cited sources")
+    ask.add_argument("question")
+    ask.add_argument("--show-sources", action="store_true", help="list the passages used")
+    _add_filter_arguments(ask)
+    ask.set_defaults(handler=_ask)
+
     args = parser.parse_args(argv)
-    return args.handler(args)
+    return _run_with_clear_errors(args)
+
+
+def _run_with_clear_errors(args: argparse.Namespace) -> int:
+    """Turn configuration and API failures into one-line messages instead of tracebacks."""
+    from marcopilot.answering.llm import LLMError
+
+    try:
+        import anthropic
+    except ImportError:  # pragma: no cover - the SDK is a project dependency
+        anthropic = None
+    try:
+        return args.handler(args)
+    except LLMError as exc:
+        print(f"ERROR: {exc}")
+    except Exception as exc:
+        if anthropic is None or not isinstance(exc, anthropic.AnthropicError):
+            raise
+        if isinstance(exc, anthropic.AuthenticationError):
+            print("ERROR: the API key was rejected; check ANTHROPIC_API_KEY in .env")
+        elif isinstance(exc, anthropic.RateLimitError):
+            print("ERROR: rate limited by the API; wait a minute and retry")
+        elif isinstance(exc, anthropic.APIStatusError):
+            print(f"ERROR: API error {exc.status_code}: {exc.message}")
+        elif isinstance(exc, anthropic.APIConnectionError):
+            print("ERROR: could not reach the Claude API (network)")
+        else:
+            raise
+    return 2
 
 
 if __name__ == "__main__":

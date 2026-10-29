@@ -68,15 +68,23 @@ class Retriever:
         mode: RetrievalMode | None = None,
         filters: SearchFilters | None = None,
         top_k: int | None = None,
+        lexical_query: str | None = None,
     ) -> list[Hit]:
+        """Retrieve top_k chunks.
+
+        lexical_query: an English rendering of a non-English question. It is used where the
+        words themselves matter (BM25 and the cross-encoder), while the multilingual embedding
+        model keeps the original wording.
+        """
         mode = mode or self.config.mode
         top_k = top_k or self.config.top_k
+        lexical_query = lexical_query or query
         n = self.config.candidates_per_retriever
         mask = build_mask(self.chunks, filters)
         if not mask.any():
             return []
 
-        bm25 = self._bm25.search(query, mask, n) if mode != "dense" else []
+        bm25 = self._bm25.search(lexical_query, mask, n) if mode != "dense" else []
         dense: list[tuple[int, float]] = []
         if mode != "bm25":
             query_vector = self._embedder.encode_queries([query])[0]
@@ -94,7 +102,8 @@ class Retriever:
             )
             if mode == "hybrid_rerank":
                 candidates = [i for i, _ in ranked[: self.config.rerank_top_n]]
-                scores = self._reranker.score(query, [self._texts[i] for i in candidates])
+                passages = [self._texts[i] for i in candidates]
+                scores = self._reranker.score(lexical_query, passages)
                 ranked = sorted(zip(candidates, scores, strict=True), key=lambda p: -p[1])
 
         return [

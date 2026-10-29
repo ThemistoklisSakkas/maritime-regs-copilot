@@ -78,3 +78,25 @@ queries:
     lang: el
     query: Τι πρέπει να ελέγξει ο αξιωματικός πριν στείλει το noon report;
     expected: [SMS-OP-08::sec_4]
+
+# Questions the loaded documents cannot answer (SOLAS, MLC, IMDG, ISPS are not loaded).
+# Used to calibrate the relevance threshold below which the system says "not found".
+out_of_scope:
+  - id: o01
+    lang: en
+    query: How many lifeboats must a cargo ship carry under SOLAS chapter III?
+  - id: o02
+    lang: en
+    query: What are the minimum hours of rest for seafarers under MLC 2006?
+  - id: o03
+    lang: en
+    query: How must class 3 flammable liquids be segregated under the IMDG Code?
+  - id: o04
+    lang: en
+    query: What does the ship security officer do at ISPS security level 2?
+  - id: o05
+    lang: el
+    query: Πόσες σωσίβιες λέμβους πρέπει να έχει ένα φορτηγό πλοίο σύμφωνα με τη SOLAS;
+  - id: o06
+    lang: el
+    query: Ποιες είναι οι ελάχιστες ώρες ανάπαυσης των ναυτικών σύμφωνα με τη MLC;
