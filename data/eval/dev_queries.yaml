@@ -1,0 +1,80 @@
+# DEVELOPMENT query set for retrieval (Phase 2).
+# Used while building and tuning retrieval, so it is NOT an unbiased measure of quality.
+# The independent golden set for final evaluation is written separately in Phase 4,
+# without looking at retrieval results, to avoid tuning the system to its own test.
+#
+# expected: "<doc_id>::<unit_id>" of every unit that correctly answers the query.
+
+queries:
+  - id: d01
+    lang: en
+    query: What percentage of verified emissions must shipping companies surrender for 2025?
+    expected: [eu_ets_maritime::art_3gb]
+  - id: d02
+    lang: en
+    query: Which ships does FuelEU Maritime apply to?
+    expected: [eu_fueleu::art_2]
+  - id: d03
+    lang: en
+    query: From when does the MRV Regulation apply to general cargo ships between 400 and 5000 GT?
+    expected: [eu_mrv::art_2]
+  - id: d04
+    lang: en
+    query: 33 CFR 164.11 navigation under way general requirements
+    expected: [us_33cfr164::164.11]
+  - id: d05
+    lang: en
+    query: Who has the overriding authority to make decisions on safety and pollution prevention?
+    expected: [imo_ism_a741::section_5, SMS-EM-01::sec_2]
+  - id: d06
+    lang: en
+    query: How long must the MARPOL fuel sample be kept on board?
+    expected: [SMS-OP-03::sec_5]
+  - id: d07
+    lang: en
+    query: minimum under keel clearance during the sea passage
+    expected: [SMS-NV-02::sec_3]
+  - id: d08
+    lang: en
+    query: required oxygen reading before entering a cargo hold or tank
+    expected: [SMS-HS-04::sec_3]
+  - id: d09
+    lang: en
+    query: When must the owner notify the Coast Guard of a marine casualty?
+    expected: [us_46cfr4::4.05-1]
+  - id: d10
+    lang: en
+    query: How is the mass of CO2 calculated for the attained annual operational CII?
+    expected: [imo_cii_g1::section_4]
+  - id: d11
+    lang: en
+    query: How many hours before arrival must a notice of arrival be submitted in US ports?
+    expected: [us_33cfr160::160.212]
+  - id: d12
+    lang: en
+    query: role of the designated person ashore
+    expected: [imo_ism_a741::section_4]
+  - id: d13
+    lang: el
+    query: Ποιο ποσοστό των εκπομπών πρέπει να παραδοθεί σε δικαιώματα για το 2024 στο EU ETS;
+    expected: [eu_ets_maritime::art_3gb]
+  - id: d14
+    lang: el
+    query: Πόσο καιρό πρέπει να φυλάσσεται το Bunker Delivery Note στο πλοίο;
+    expected: [SMS-OP-03::sec_5]
+  - id: d15
+    lang: el
+    query: Ποιο είναι το ελάχιστο περιθώριο βάθους κάτω από την καρίνα κατά τον πλου;
+    expected: [SMS-NV-02::sec_3]
+  - id: d16
+    lang: el
+    query: Πότε πρέπει ο αξιωματικός φυλακής να καλέσει τον πλοίαρχο λόγω ορατότητας;
+    expected: [SMS-NV-02::sec_5]
+  - id: d17
+    lang: el
+    query: Σε ποια πλοία εφαρμόζεται ο κανονισμός FuelEU Maritime;
+    expected: [eu_fueleu::art_2]
+  - id: d18
+    lang: el
+    query: Τι πρέπει να ελέγξει ο αξιωματικός πριν στείλει το noon report;
+    expected: [SMS-OP-08::sec_4]

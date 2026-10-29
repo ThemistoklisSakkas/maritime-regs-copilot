@@ -5,7 +5,7 @@ SMS procedures **only from loaded documents**, with an exact citation for every 
 (`[Source, Regulation/Article, page]`), and says "not found in the loaded documents" instead
 of guessing.
 
-> Status: Phase 1 (ingestion). Architecture, results and limitations are added phase by phase.
+> Status: Phase 2 (retrieval). Architecture, results and limitations are added phase by phase.
 
 ## Loaded sources
 
@@ -38,6 +38,28 @@ Known limitations of Phase 1:
 - HTML/XML sources have no page numbers; they are cited by Article/section and paragraph.
 - Token counts are approximate (words + punctuation), not a specific model's tokenizer.
 
+## Retrieval design
+
+```
+query ─┬─ BM25 (exact terms, identifiers) ──────┐
+       │                                         ├─ RRF fusion ─ cross-encoder rerank ─ top k
+       └─ multilingual embeddings (meaning) ────┘
+          metadata filters (source, jurisdiction, ship type, as-of date) applied before ranking
+```
+
+- **BM25** finds exact identifiers ("Article 3gb", "§ 164.11", "BDN") but cannot match synonyms
+  or Greek words against English text.
+- **Dense embeddings** (`multilingual-e5-small`, CPU) match meaning across languages, but are
+  weaker on exact identifiers.
+- **Reciprocal Rank Fusion** combines the two rankings by position, so incomparable score scales
+  need no normalisation.
+- **Cross-encoder re-ranking** reads question and passage together; it is the most accurate step
+  and the slowest, so it only scores the top fused candidates.
+- At ~600 chunks, exact cosine search over a NumPy matrix is sub-millisecond, so no vector
+  database is used; embeddings are cached on disk keyed by model and chunk content.
+
+Development-set comparison of the four modes is in `RESULTS.md` (Phase 2).
+
 ## Copyright approach
 
 This repository never contains third-party documents. It contains:
@@ -64,6 +86,9 @@ uv run marcopilot show-config
 uv run marcopilot fetch        # download public sources into data/raw (gitignored)
 uv run marcopilot ingest       # parse + chunk into data/processed/chunks.jsonl
 uv run marcopilot show-chunk "eu_ets_maritime::art_3gb"
+uv run marcopilot index        # embed all chunks once (~2-3 min on CPU, then cached)
+uv run marcopilot search "minimum under keel clearance" --ship-type bulk_carrier
+uv run marcopilot retrieval-check   # compare bm25 / dense / hybrid / hybrid_rerank
 ```
 
 ## Roadmap

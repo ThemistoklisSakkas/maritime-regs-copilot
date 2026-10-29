@@ -59,9 +59,33 @@ class LLMConfig(_StrictModel):
     ollama_base_url: str = "http://localhost:11434"
 
 
+RetrievalMode = Literal["bm25", "dense", "hybrid", "hybrid_rerank"]
+
+
+class RetrievalConfig(_StrictModel):
+    mode: RetrievalMode = "hybrid_rerank"
+    embedding_model: str = "intfloat/multilingual-e5-small"
+    embedding_query_prefix: str = "query: "  # E5 models are trained with these prefixes
+    embedding_passage_prefix: str = "passage: "
+    reranker_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+    candidates_per_retriever: int = Field(default=50, gt=0)
+    rrf_k: int = Field(default=60, gt=0)
+    rerank_top_n: int = Field(default=20, gt=0)
+    top_k: int = Field(default=5, gt=0)
+
+    @model_validator(mode="after")
+    def _consistent_sizes(self) -> RetrievalConfig:
+        if self.top_k > self.rerank_top_n:
+            raise ValueError("retrieval.top_k must not exceed retrieval.rerank_top_n")
+        if self.rerank_top_n > self.candidates_per_retriever:
+            raise ValueError("retrieval.rerank_top_n must not exceed candidates_per_retriever")
+        return self
+
+
 class AppConfig(_StrictModel):
     paths: PathsConfig = PathsConfig()
     chunking: ChunkingConfig = ChunkingConfig()
+    retrieval: RetrievalConfig = RetrievalConfig()
     llm: LLMConfig = LLMConfig()
 
 

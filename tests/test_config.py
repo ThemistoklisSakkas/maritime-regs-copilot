@@ -42,6 +42,12 @@ def test_overlap_must_be_smaller_than_chunk(tmp_path):
         load_config(write_yaml(tmp_path, text), root=tmp_path)
 
 
+def test_retrieval_sizes_must_be_consistent(tmp_path):
+    text = "retrieval:\n  top_k: 30\n  rerank_top_n: 20\n"
+    with pytest.raises(ValidationError, match="top_k"):
+        load_config(write_yaml(tmp_path, text), root=tmp_path)
+
+
 def test_unsupported_provider_is_rejected(tmp_path):
     with pytest.raises(ValidationError):
         load_config(write_yaml(tmp_path, "llm:\n  provider: openai\n"), root=tmp_path)

@@ -12,6 +12,18 @@ chunking:
   max_tokens: 400       # upper bound per chunk; a regulation longer than this is split by paragraph
   overlap_tokens: 50    # carried over between consecutive splits of the same regulation
 
+retrieval:
+  mode: hybrid_rerank             # bm25 | dense | hybrid | hybrid_rerank
+  # Small multilingual models, chosen for an 8 GB RAM laptop without GPU (CPU inference).
+  embedding_model: intfloat/multilingual-e5-small        # 384-dim, ~470 MB
+  embedding_query_prefix: "query: "
+  embedding_passage_prefix: "passage: "
+  reranker_model: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1  # multilingual cross-encoder
+  candidates_per_retriever: 50    # how many hits BM25 and dense each pass to fusion
+  rrf_k: 60                       # Reciprocal Rank Fusion constant (standard value)
+  rerank_top_n: 20                # fused candidates scored by the cross-encoder
+  top_k: 5                        # chunks returned to the caller / the LLM
+
 llm:
   provider: anthropic                 # anthropic | ollama
   anthropic_model: claude-sonnet-5-5

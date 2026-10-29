@@ -1,13 +1,17 @@
 """Command-line entry point: `marcopilot <command>`.
 
-Commands: show-config, fetch, ingest, show-chunk. Later phases add ask, eval and extract.
+Commands: show-config, fetch, ingest, show-chunk, index, search, retrieval-check.
+Later phases add ask, eval and extract.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+import time
+from datetime import date
 
 from marcopilot.config import load_config, load_secrets
 
@@ -76,9 +80,69 @@ def _show_chunk(args: argparse.Namespace) -> int:
     return 0
 
 
+def _index(_: argparse.Namespace) -> int:
+    from marcopilot.retrieval.retriever import build_retriever
+
+    config = load_config()
+    retriever = build_retriever(config)
+    started = time.perf_counter()
+    retriever.search("index warm-up", mode="dense")
+    print(
+        f"dense index ready: {len(retriever.chunks)} chunks, "
+        f"{config.retrieval.embedding_model}, {time.perf_counter() - started:.1f} s"
+    )
+    return 0
+
+
+def _search(args: argparse.Namespace) -> int:
+    from marcopilot.retrieval.filters import SearchFilters
+    from marcopilot.retrieval.retriever import build_retriever
+
+    config = load_config()
+    filters = SearchFilters(
+        doc_ids=args.source,
+        jurisdictions=args.jurisdiction,
+        ship_type=args.ship_type,
+        as_of=date.fromisoformat(args.as_of) if args.as_of else None,
+    )
+    retriever = build_retriever(config)
+    hits = retriever.search(args.query, mode=args.mode, filters=filters, top_k=args.k)
+    for rank, hit in enumerate(hits, start=1):
+        legs = f"bm25 #{hit.bm25_rank or '-'}, dense #{hit.dense_rank or '-'}"
+        print(f"{rank}. {hit.chunk.citation}  score={hit.score:.3f}  ({legs})")
+        print(f"   {hit.chunk.context_header}")
+        print(f"   {hit.chunk.text[:220].replace(chr(10), ' ')}...")
+    if not hits:
+        print("no results (check the filters)")
+    return 0
+
+
+def _retrieval_check(args: argparse.Namespace) -> int:
+    from marcopilot.retrieval.devcheck import evaluate, load_dev_queries
+    from marcopilot.retrieval.retriever import build_retriever
+
+    config = load_config()
+    results = evaluate(build_retriever(config), load_dev_queries(), k=args.k)
+    header = (
+        f"{'mode':<15}{'lang':<6}{'n':>4}{'hit@1':>8}{f'hit@{args.k}':>8}"
+        f"{'MRR':>7}{'s/query':>9}  misses"
+    )
+    print(header)
+    print("-" * len(header))
+    for r in results:
+        print(
+            f"{r.mode:<15}{r.lang:<6}{r.n:>4}{r.hit_at_1:>8.2f}{r.hit_at_k:>8.2f}"
+            f"{r.mrr:>7.2f}{r.latency_s:>9.3f}  {' '.join(r.misses)}"
+        )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
+    # Model download/cache noise from Hugging Face libraries is not useful on this CLI.
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+    os.environ.setdefault("TRANSFORMERS_VERBOSITY", "error")
     parser = argparse.ArgumentParser(prog="marcopilot", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -97,6 +161,24 @@ def main(argv: list[str] | None = None) -> int:
     show.add_argument("query", help="e.g. 'eu_fueleu::art_2' or 'SMS-OP-03'")
     show.add_argument("--limit", type=int, default=5)
     show.set_defaults(handler=_show_chunk)
+
+    commands.add_parser("index", help="build the embedding cache for all chunks").set_defaults(
+        handler=_index
+    )
+
+    search = commands.add_parser("search", help="retrieve the most relevant chunks")
+    search.add_argument("query")
+    search.add_argument("--mode", choices=["bm25", "dense", "hybrid", "hybrid_rerank"])
+    search.add_argument("-k", type=int, default=5, help="number of results")
+    search.add_argument("--source", nargs="+", metavar="DOC_ID", help="limit to these documents")
+    search.add_argument("--jurisdiction", nargs="+", choices=["EU", "US", "IMO", "company"])
+    search.add_argument("--ship-type", help="e.g. bulk_carrier, product_tanker, passenger")
+    search.add_argument("--as-of", help="exclude texts applying after this date (YYYY-MM-DD)")
+    search.set_defaults(handler=_search)
+
+    check = commands.add_parser("retrieval-check", help="compare modes on the dev query set")
+    check.add_argument("-k", type=int, default=5)
+    check.set_defaults(handler=_retrieval_check)
 
     args = parser.parse_args(argv)
     return args.handler(args)
