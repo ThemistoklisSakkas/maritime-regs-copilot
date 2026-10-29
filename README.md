@@ -5,7 +5,38 @@ SMS procedures **only from loaded documents**, with an exact citation for every 
 (`[Source, Regulation/Article, page]`), and says "not found in the loaded documents" instead
 of guessing.
 
-> Status: Phase 0 (project setup). Architecture, results and limitations are added phase by phase.
+> Status: Phase 1 (ingestion). Architecture, results and limitations are added phase by phase.
+
+## Loaded sources
+
+| Source | Jurisdiction | Format | Version |
+|---|---|---|---|
+| FuelEU Maritime, Reg. (EU) 2023/1805 | EU | EUR-Lex XHTML | OJ L 234, 22.9.2023 |
+| EU MRV, Reg. (EU) 2015/757 | EU | EUR-Lex XHTML | Consolidated 2025-01-01 |
+| EU ETS Directive 2003/87/EC, Art. 3g-3gg | EU | EUR-Lex XHTML | Consolidated 2024-03-01 |
+| 33 CFR 151, 160, 164 and 46 CFR 4 | US | eCFR XML | eCFR as of 2026-10-27 |
+| ISM Code, Res. A.741(18) | IMO | PDF (OCR scan) | Original 1993 text |
+| CII Guidelines G1, Res. MEPC.352(78) | IMO | PDF | Adopted 10 June 2022 |
+| Kymata SMS (fictional company) | company | Markdown | Per-procedure revisions |
+
+## Ingestion design
+
+Every source is parsed into the same tree: document > path of headings > **unit** (the
+smallest citable block: an Article, a CFR section, an ISM section, an SMS procedure section) >
+labelled paragraphs, with page numbers where the source has pages. Chunks never cross a unit
+boundary and always carry the unit label and heading path, so every chunk is citable on its own,
+e.g. `[EU MRV, Article 2(1)-(1b)]` or `[ISM Code, Section 5 (5.1-5.2), p. 7]`.
+
+Amendment information is kept as metadata: consolidated EUR-Lex markers become `amended_by`
+per article, eCFR source notes become `history` per section, and the manifest lists known
+amendments that are not part of the loaded text (e.g. for the ISM Code).
+
+Known limitations of Phase 1:
+
+- Formulae that EUR-Lex publishes as images are replaced by `[formula or image not extracted]`.
+- The ISM Code PDF is an OCR scan, so some words contain recognition errors.
+- HTML/XML sources have no page numbers; they are cited by Article/section and paragraph.
+- Token counts are approximate (words + punctuation), not a specific model's tokenizer.
 
 ## Copyright approach
 
@@ -17,7 +48,9 @@ This repository never contains third-party documents. It contains:
 - synthetic data written for this project (`data/synthetic/`).
 
 Licensed conventions you own (e.g. SOLAS, MARPOL) go in `data/private/` (gitignored) and are
-processed by the same pipeline locally. A global `*.pdf` ignore rule is an extra safety net.
+processed by the same pipeline locally (see `docs/private_sources.example.yaml`). A global
+`*.pdf` ignore rule is an extra safety net, and `tests/test_copyright_guard.py` fails if any
+fetched, private or derived file is ever tracked by git.
 
 ## Setup
 
@@ -28,6 +61,9 @@ uv sync
 cp .env.example .env   # then add your ANTHROPIC_API_KEY
 uv run pytest
 uv run marcopilot show-config
+uv run marcopilot fetch        # download public sources into data/raw (gitignored)
+uv run marcopilot ingest       # parse + chunk into data/processed/chunks.jsonl
+uv run marcopilot show-chunk "eu_ets_maritime::art_3gb"
 ```
 
 ## Roadmap

@@ -1,0 +1,38 @@
+# Example for licensed documents you own. Copy to data/private/sources.local.yaml
+# (gitignored) and put the PDFs in data/private/. Same schema as data/sources.yaml;
+# every entry must have origin: private, and path is relative to data/private/.
+#
+# The heading patterns below are a STARTING POINT: check the result with
+#   uv run marcopilot ingest
+#   uv run marcopilot show-chunk solas_ch2_2
+# and adjust the regexes to the layout of your edition.
+
+sources:
+  - id: solas_ch2_2
+    title: SOLAS Chapter II-2 Construction - Fire protection, fire detection and fire extinction
+    short_name: SOLAS
+    doc_type: licensed
+    jurisdiction: IMO
+    format: pdf
+    origin: private
+    path: SOLAS_consolidated_2024.pdf
+    licence: "Licensed copy owned by the user. Not for redistribution."
+    version: "SOLAS Consolidated Edition 2024"
+    effective_date: 2024-01-01
+    ship_types: [all]
+    notes: "Check amendments that entered into force after the edition date."
+    parser:
+      heading_levels:
+        - kind: chapter
+          pattern: '^CHAPTER\s+(?P<num>[IVX]+(?:-\d)?)\b\s*(?P<title>.*)$'
+          label: "Chapter {num}"
+          sequential: false
+        - kind: part
+          pattern: '^Part\s+(?P<num>[A-G])\b\s*(?P<title>.*)$'
+          label: "Part {num}"
+          sequential: false
+        - kind: regulation
+          pattern: '^Regulation\s+(?P<num>\d{1,2}(?:-\d)?)\s*(?P<title>.*)$'
+          label: "Regulation {num}"
+          sequential: false
+      paragraph_pattern: '^(?P<num>\d{1,2}(?:\.\d{1,2}){0,3})\s+'

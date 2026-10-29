@@ -1,0 +1,177 @@
+# Source manifest: the ONLY record of third-party documents in this repository.
+# Files are downloaded locally by `marcopilot fetch` into data/raw/ (gitignored) and never committed.
+# Every version and date below was checked against the downloaded text on 2026-10-29.
+#
+# Licensed documents you own (SOLAS, MARPOL, ...) go in data/private/sources.local.yaml
+# (gitignored), same schema, origin: private. See docs/private_sources.example.yaml.
+
+sources:
+  # ---------------------------------------------------------------- EU (EUR-Lex via Cellar)
+  # EUR-Lex web pages block scripted downloads, so we use the Publications Office Cellar
+  # content-negotiation endpoint, which serves the same official XHTML.
+  - id: eu_fueleu
+    title: Regulation (EU) 2023/1805 on the use of renewable and low-carbon fuels in maritime transport
+    short_name: FuelEU Maritime
+    doc_type: eu_regulation
+    jurisdiction: EU
+    format: eurlex_xhtml
+    origin: public
+    url: http://publications.europa.eu/resource/celex/32023R1805
+    licence: "(c) European Union, https://eur-lex.europa.eu. Reuse authorised under Commission Decision 2011/833/EU."
+    version: "OJ L 234, 22.9.2023 (original text)"
+    effective_date: 2025-01-01
+    ship_types: [cargo, passenger]
+    applicability: "Ships above 5 000 GT transporting passengers or cargo for commercial purposes, regardless of flag (Art. 2)."
+    notes: "Art. 32: applies from 1 January 2025, except Articles 8 and 9 which apply from 31 August 2024. A corrigendum is incorporated only in the consolidated version 2023-09-22, which Cellar does not serve as XHTML."
+    parser:
+      base_celex: 32023R1805
+
+  - id: eu_mrv
+    title: Regulation (EU) 2015/757 on monitoring, reporting and verification of greenhouse gas emissions from maritime transport
+    short_name: EU MRV
+    doc_type: eu_regulation
+    jurisdiction: EU
+    format: eurlex_xhtml
+    origin: public
+    url: http://publications.europa.eu/resource/celex/02015R0757-20250101
+    licence: "(c) European Union, https://eur-lex.europa.eu. Reuse authorised under Commission Decision 2011/833/EU."
+    version: "Consolidated text 2025-01-01"
+    effective_date: 2025-01-01
+    ship_types: [cargo, passenger, offshore]
+    applicability: "Ships of 5 000 GT and above; from 1 January 2025 also general cargo ships 400-5 000 GT and offshore ships (Art. 2)."
+    notes: "Latest consolidated version listed by Cellar on 2026-10-29. Consolidated texts are documentation tools; only the Official Journal versions are legally binding."
+    parser:
+      base_celex: 32015R0757
+
+  - id: eu_ets_maritime
+    title: Directive 2003/87/EC establishing a system for greenhouse gas emission allowance trading (maritime provisions)
+    short_name: EU ETS Directive
+    doc_type: eu_directive
+    jurisdiction: EU
+    format: eurlex_xhtml
+    origin: public
+    url: http://publications.europa.eu/resource/celex/02003L0087-20240301
+    licence: "(c) European Union, https://eur-lex.europa.eu. Reuse authorised under Commission Decision 2011/833/EU."
+    version: "Consolidated text 2024-03-01 (Articles 3g-3gg only)"
+    effective_date: 2024-03-01
+    ship_types: [cargo, passenger, offshore]
+    applicability: "Shipping companies for ships within the scope of the EU MRV Regulation; phased surrender obligation (Art. 3gb)."
+    notes: "Only the maritime articles are loaded. A directive is transposed into national law; national provisions are not included."
+    parser:
+      base_celex: 32003L0087
+      include_units: [art_3g, art_3ga, art_3gb, art_3gc, art_3gd, art_3ge, art_3gf, art_3gg]
+
+  # ---------------------------------------------------------------- US eCFR (public domain)
+  # The point-in-time date in each URL pins the exact version, so runs are reproducible.
+  - id: us_33cfr151
+    title: "33 CFR Part 151: Vessels carrying oil, noxious liquid substances, garbage, municipal or commercial waste, and ballast water"
+    short_name: 33 CFR 151
+    doc_type: us_cfr
+    jurisdiction: US
+    format: ecfr_xml
+    origin: public
+    url: https://www.ecfr.gov/api/versioner/v1/full/2026-10-27/title-33.xml?part=151
+    licence: "US Government work, public domain (eCFR, ecfr.gov)."
+    version: "eCFR as of 2026-10-27"
+    effective_date: 2026-10-27
+    ship_types: [all]
+
+  - id: us_33cfr160
+    title: "33 CFR Part 160: Ports and waterways safety, general (incl. notice of arrival)"
+    short_name: 33 CFR 160
+    doc_type: us_cfr
+    jurisdiction: US
+    format: ecfr_xml
+    origin: public
+    url: https://www.ecfr.gov/api/versioner/v1/full/2026-10-27/title-33.xml?part=160
+    licence: "US Government work, public domain (eCFR, ecfr.gov)."
+    version: "eCFR as of 2026-10-27"
+    effective_date: 2026-10-27
+    ship_types: [all]
+
+  - id: us_33cfr164
+    title: "33 CFR Part 164: Navigation safety regulations"
+    short_name: 33 CFR 164
+    doc_type: us_cfr
+    jurisdiction: US
+    format: ecfr_xml
+    origin: public
+    url: https://www.ecfr.gov/api/versioner/v1/full/2026-10-27/title-33.xml?part=164
+    licence: "US Government work, public domain (eCFR, ecfr.gov)."
+    version: "eCFR as of 2026-10-27"
+    effective_date: 2026-10-27
+    ship_types: [all]
+    applicability: "Mainly self-propelled vessels of 1600 GT or more in US navigable waters (§ 164.01)."
+
+  - id: us_46cfr4
+    title: "46 CFR Part 4: Marine casualties and investigations"
+    short_name: 46 CFR 4
+    doc_type: us_cfr
+    jurisdiction: US
+    format: ecfr_xml
+    origin: public
+    url: https://www.ecfr.gov/api/versioner/v1/full/2026-10-27/title-46.xml?part=4
+    licence: "US Government work, public domain (eCFR, ecfr.gov)."
+    version: "eCFR as of 2026-10-27"
+    effective_date: 2026-10-27
+    ship_types: [all]
+
+  # ---------------------------------------------------------------- IMO (publicly published resolutions)
+  # Freely downloadable from imo.org, but copyright remains with IMO: fetched locally, never redistributed.
+  - id: imo_ism_a741
+    title: Resolution A.741(18) International Safety Management (ISM) Code
+    short_name: ISM Code
+    doc_type: imo_resolution
+    jurisdiction: IMO
+    format: pdf
+    origin: public
+    url: https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/AssemblyDocuments/A.741(18).pdf
+    licence: "(c) International Maritime Organization. Publicly available on imo.org; not redistributed in this repository."
+    version: "Resolution A.741(18), adopted 4 November 1993 (original text, without later amendments)"
+    effective_date: 1993-11-04
+    ship_types: [all]
+    known_amendments: [MSC.104(73), MSC.179(79), MSC.195(80), MSC.273(85), MSC.353(92)]
+    notes: "Original 1993 text. The ISM Code has been amended several times; answers must say so. The PDF is an OCR scan, so some words contain recognition errors."
+    parser:
+      skip_pages: [1]
+      body_start: '^1\s+GENERAL$'
+      heading_levels:
+        - kind: section
+          pattern: '^(?P<num>\d{1,2})\s+(?P<title>[A-Z][A-Z ,;:/&()''’\-]{2,})$'
+          label: "Section {num}"
+      paragraph_pattern: '^(?P<num>\d{1,2}(?:\.\d{1,2}){1,3})\.?\s+'
+
+  - id: imo_cii_g1
+    title: Resolution MEPC.352(78) 2022 Guidelines on operational carbon intensity indicators and the calculation methods (CII Guidelines, G1)
+    short_name: CII Guidelines G1
+    doc_type: imo_resolution
+    jurisdiction: IMO
+    format: pdf
+    origin: public
+    url: https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MEPCDocuments/MEPC.352(78).pdf
+    licence: "(c) International Maritime Organization. Publicly available on imo.org; not redistributed in this repository."
+    version: "Resolution MEPC.352(78), adopted 10 June 2022"
+    effective_date: 2022-06-10
+    ship_types: [cargo, passenger]
+    applicability: "Ships to which chapter 4 of MARPOL Annex VI applies (CII: 5 000 GT and above)."
+    notes: "Revokes MEPC.336(76). Formulae are partly lost in PDF text extraction. Check for amendments adopted after the 2025-2026 CII review."
+    parser:
+      skip_pages: [1]
+      body_start: '^1\s+Introduction$'
+      heading_levels:
+        - kind: section
+          pattern: '^(?P<num>\d{1,2})\s+(?P<title>[A-Z][^.]{2,150})$'
+          label: "Section {num}"
+      paragraph_pattern: '^(?P<num>\d{1,2}(?:\.\d{1,2}){1,3})\.?\s+'
+
+  # ---------------------------------------------------------------- Synthetic company SMS (ours, committed)
+  - id: kymata_sms
+    title: Kymata Shipmanagement Safety Management System (fictional)
+    short_name: Kymata SMS
+    doc_type: company_sms
+    jurisdiction: company
+    format: sms_markdown
+    origin: synthetic
+    path: data/synthetic/sms_manual
+    licence: "Written for this project, MIT. Fictional company; not for operational use."
+    notes: "Each procedure file carries its own revision and effective date in its front matter."
