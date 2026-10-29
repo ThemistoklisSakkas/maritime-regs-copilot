@@ -1,0 +1,91 @@
+"""Application configuration.
+
+Two separate sources, on purpose:
+- AppConfig: non-secret settings from config/settings.yaml (committed, reviewable in git).
+- Secrets:   API keys from environment variables or .env (never committed).
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "settings.yaml"
+CONFIG_PATH_ENV_VAR = "MARCOPILOT_CONFIG"
+
+
+class _StrictModel(BaseModel):
+    """Rejects unknown keys and is immutable once loaded."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class PathsConfig(_StrictModel):
+    raw_dir: Path = Path("data/raw")
+    private_dir: Path = Path("data/private")
+    synthetic_dir: Path = Path("data/synthetic")
+    processed_dir: Path = Path("data/processed")
+
+    def resolved(self, root: Path) -> PathsConfig:
+        """Return a copy with every relative path anchored at `root`."""
+        updates = {
+            name: value if value.is_absolute() else root / value
+            for name, value in self.model_dump().items()
+        }
+        return self.model_copy(update=updates)
+
+
+class ChunkingConfig(_StrictModel):
+    max_tokens: int = Field(default=400, gt=0)
+    overlap_tokens: int = Field(default=50, ge=0)
+
+    @model_validator(mode="after")
+    def _overlap_smaller_than_chunk(self) -> ChunkingConfig:
+        if self.overlap_tokens >= self.max_tokens:
+            raise ValueError("chunking.overlap_tokens must be smaller than chunking.max_tokens")
+        return self
+
+
+class LLMConfig(_StrictModel):
+    provider: Literal["anthropic", "ollama"] = "anthropic"
+    anthropic_model: str = "claude-sonnet-5-5"
+    ollama_model: str = "qwen2.5:3b"
+    ollama_base_url: str = "http://localhost:11434"
+
+
+class AppConfig(_StrictModel):
+    paths: PathsConfig = PathsConfig()
+    chunking: ChunkingConfig = ChunkingConfig()
+    llm: LLMConfig = LLMConfig()
+
+
+class Secrets(BaseSettings):
+    """Secrets are wrapped in SecretStr so they never appear in logs or reprs."""
+
+    model_config = SettingsConfigDict(
+        env_file=PROJECT_ROOT / ".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    anthropic_api_key: SecretStr | None = None
+
+
+def load_config(path: Path | None = None, root: Path = PROJECT_ROOT) -> AppConfig:
+    """Load and validate settings.yaml.
+
+    Lookup order: explicit `path` argument, then $MARCOPILOT_CONFIG, then config/settings.yaml.
+    """
+    if path is None:
+        path = Path(os.environ.get(CONFIG_PATH_ENV_VAR, DEFAULT_CONFIG_PATH))
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    config = AppConfig.model_validate(raw)
+    return config.model_copy(update={"paths": config.paths.resolved(root)})
+
+
+def load_secrets() -> Secrets:
+    return Secrets()

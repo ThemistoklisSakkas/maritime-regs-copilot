@@ -1,0 +1,36 @@
+# --- Secrets -------------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# --- Third-party documents (copyright guard) -----------------------------
+# Raw sources are fetched locally from data/sources.yaml and never committed.
+data/raw/*
+!data/raw/.gitkeep
+# Your own licensed copies (SOLAS, MARPOL, ...) stay on your machine only.
+data/private/*
+!data/private/.gitkeep
+# Derived artefacts (chunks, indexes) contain source text, so they are local too.
+data/processed/*
+!data/processed/.gitkeep
+# Safety net: no PDF anywhere in the repo except tiny synthetic test fixtures.
+*.pdf
+!tests/fixtures/**/*.pdf
+
+# --- Python --------------------------------------------------------------
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Editors / OS --------------------------------------------------------
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

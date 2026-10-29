@@ -1,0 +1,19 @@
+# Non-secret settings. Secrets (API keys) live in .env, never here.
+# Relative paths are resolved against the project root.
+# Unknown keys are rejected on load, so a typo fails loudly instead of being ignored.
+
+paths:
+  raw_dir: data/raw              # fetched public sources (gitignored)
+  private_dir: data/private      # your licensed PDFs (gitignored)
+  synthetic_dir: data/synthetic  # our own synthetic SMS manual / noon reports (committed)
+  processed_dir: data/processed  # chunks and indexes (gitignored)
+
+chunking:
+  max_tokens: 400       # upper bound per chunk; a regulation longer than this is split by paragraph
+  overlap_tokens: 50    # carried over between consecutive splits of the same regulation
+
+llm:
+  provider: anthropic                 # anthropic | ollama
+  anthropic_model: claude-sonnet-5-5
+  ollama_model: qwen2.5:3b            # small model: this laptop has 8 GB RAM and no GPU
+  ollama_base_url: http://localhost:11434
