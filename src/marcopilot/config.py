@@ -104,11 +104,26 @@ class RetrievalConfig(_StrictModel):
         return self
 
 
+class ExtractionConfig(_StrictModel):
+    effort: Effort = "low"
+    # Limits from SMS-OP-08 section 4 (company procedure), so they stay reviewable here.
+    speed_tolerance_kn: float = Field(default=0.3, gt=0)
+    rob_tolerance_t: float = Field(default=0.5, gt=0)
+    consumption_min_ratio: float = Field(default=0.6, gt=0)
+    consumption_max_ratio: float = Field(default=1.2, gt=0)
+    position_tolerance_ratio: float = Field(default=0.10, gt=0)  # of the reported distance
+    position_tolerance_min_nm: float = Field(default=15.0, gt=0)
+    time_tolerance_h: float = Field(default=1.5, gt=0)
+    max_speed_kn: float = Field(default=25.0, gt=0)
+    max_steaming_hours: float = Field(default=26.0, gt=0)
+
+
 class AppConfig(_StrictModel):
     paths: PathsConfig = PathsConfig()
     chunking: ChunkingConfig = ChunkingConfig()
     retrieval: RetrievalConfig = RetrievalConfig()
     answering: AnsweringConfig = AnsweringConfig()
+    extraction: ExtractionConfig = ExtractionConfig()
     llm: LLMConfig = LLMConfig()
 
 

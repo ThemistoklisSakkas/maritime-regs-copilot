@@ -34,6 +34,19 @@ answering:
   expand_units: true              # also give the other chunks of each retrieved Article/section
   max_context_tokens: 3000        # budget for expansion (approximate tokens)
 
+extraction:
+  effort: low
+  # Limits from SMS-OP-08 section 4 (the synthetic company procedure).
+  speed_tolerance_kn: 0.3         # average speed vs distance / steaming time (4.1)
+  rob_tolerance_t: 0.5            # previous ROB - consumption + bunkers vs reported ROB (4.2)
+  consumption_min_ratio: 0.6      # of expected, from the ship's speed-consumption curve (4.3)
+  consumption_max_ratio: 1.2
+  position_tolerance_ratio: 0.10  # position change vs reported distance
+  position_tolerance_min_nm: 15
+  time_tolerance_h: 1.5           # time since previous report vs steaming hours
+  max_speed_kn: 25
+  max_steaming_hours: 26
+
 llm:
   provider: anthropic                 # anthropic | ollama
   anthropic_model: claude-opus-5-5

@@ -1,0 +1,10 @@
+# Fictional ships for synthetic noon reports. Names and IMO numbers are invented (the numbers
+# satisfy the IMO check digit rule) and are not meant to identify any real ship.
+# Expected total consumption, t/day = k * speed^3 + aux_t_per_day (k differs laden / ballast).
+vessels:
+  - {name: Kymata Aegean, imo: "9000015", ship_type: bulk_carrier,
+     k_laden: 0.0135, k_ballast: 0.0105, aux_t_per_day: 2.5}
+  - {name: Kymata Ionian, imo: "9000027", ship_type: bulk_carrier,
+     k_laden: 0.0150, k_ballast: 0.0120, aux_t_per_day: 2.8}
+  - {name: Kymata Thalassa, imo: "9000039", ship_type: product_tanker,
+     k_laden: 0.0115, k_ballast: 0.0090, aux_t_per_day: 3.0}

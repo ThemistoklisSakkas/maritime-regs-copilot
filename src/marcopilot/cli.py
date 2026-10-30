@@ -1,7 +1,7 @@
 """Command-line entry point: `marcopilot <command>`.
 
 Commands: show-config, fetch, ingest, show-chunk, index, search, retrieval-check, ask,
-eval-retrieval, eval. Phase 5 adds extract.
+eval-retrieval, eval, noon-generate, noon-check, extract, extract-eval.
 """
 
 from __future__ import annotations
@@ -160,6 +160,11 @@ def _search(args: argparse.Namespace) -> int:
     return 0
 
 
+def _confirm() -> bool:
+    """Yes in Latin or Greek: the Y key on a Greek keyboard types the letter upsilon."""
+    return input("Proceed? [y/N] ").strip().lower() in {"y", "yes", "υ", "ν", "ναι"}
+
+
 def _eval_setup(config, need_provider: bool):
     from marcopilot.answering.llm import LLMError, build_provider
     from marcopilot.evaluation.runner import EvalSetup, TranslationCache
@@ -219,7 +224,7 @@ def _eval(args: argparse.Namespace) -> int:
         f"({', '.join(args.configs)}), judge {'off' if args.no_judge else 'on'}: "
         f"estimated cost ~${estimate:.2f}"
     )
-    if not args.yes and input("Proceed? [y/N] ").strip().lower() != "y":
+    if not args.yes and not _confirm():
         print("cancelled")
         return 1
     setup, cache = _eval_setup(config, need_provider=True)
@@ -237,6 +242,100 @@ def _eval(args: argparse.Namespace) -> int:
         values = "".join(f"{summaries[n][metric]:>12.3f}" for n in names)
         print(f"{metric:<26}{values}")
     print(f"\nper-question records: {run_dir}")
+    return 0
+
+
+def _noon_generate(_: argparse.Namespace) -> int:
+    from marcopilot.extraction.generator import DATASET, write_dataset
+
+    print(f"{write_dataset()} reports written to {DATASET}")
+    return 0
+
+
+def _print_flag_score(score) -> None:
+    print(
+        f"flags: caught {score.true_positive}/{score.true_positive + score.false_negative} "
+        f"injected faults, {score.false_positive} false alarms "
+        f"({score.clean_reports_flagged}/{score.clean_reports} clean reports flagged), "
+        f"precision {score.precision:.2f}, recall {score.recall:.2f}"
+    )
+    if score.missed:
+        print(f"  missed: {', '.join(score.missed)}")
+    if score.spurious:
+        print(f"  false alarms: {', '.join(score.spurious)}")
+
+
+def _noon_check(_: argparse.Namespace) -> int:
+    from marcopilot.extraction.evaluate import check_truth, score_flags
+    from marcopilot.extraction.generator import load_dataset
+    from marcopilot.extraction.schema import load_vessels
+
+    rows = load_dataset()
+    print(f"sanity rules on ground truth, {len(rows)} reports (no LLM):")
+    _print_flag_score(
+        score_flags(rows, check_truth(rows, load_vessels(), load_config().extraction))
+    )
+    return 0
+
+
+def _extract(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from marcopilot.answering.llm import build_provider, cost_usd
+    from marcopilot.extraction.extractor import extract_report
+    from marcopilot.extraction.schema import NoonReport, load_vessels
+
+    config = load_config()
+    previous = None
+    if args.previous:
+        previous = NoonReport.model_validate_json(Path(args.previous).read_text(encoding="utf-8"))
+    provider = build_provider(config.llm, load_secrets())
+    text = Path(args.file).read_text(encoding="utf-8")
+    result = extract_report(text, provider, config, previous, load_vessels())
+    if result.report is None:
+        print(f"ERROR: no valid extraction ({result.stop_reason})")
+        return 2
+    print(result.report.model_dump_json(indent=2, exclude_none=True))
+    print(f"\nflags: {len(result.flags)}")
+    for flag in result.flags:
+        reference = f" [{flag.reference}]" if flag.reference else ""
+        print(f"  {flag.severity.upper():<8}{flag.rule}: {flag.message}{reference}")
+    print(f"cost: ${cost_usd(result.usage, config.llm):.4f}")
+    if args.out:
+        Path(args.out).write_text(result.report.model_dump_json(indent=2), encoding="utf-8")
+    return 0
+
+
+def _extract_eval(args: argparse.Namespace) -> int:
+    from marcopilot.answering.llm import build_provider, cost_usd
+    from marcopilot.extraction.evaluate import run_extraction, score_flags, summarize_extraction
+    from marcopilot.extraction.generator import load_dataset
+    from marcopilot.extraction.schema import load_vessels
+
+    config = load_config()
+    rows = load_dataset()
+    if args.limit:
+        rows = rows[: args.limit]
+    print(f"{len(rows)} reports, estimated cost ~${len(rows) * 0.016:.2f}")
+    if not args.yes and not _confirm():
+        print("cancelled")
+        return 1
+    provider = build_provider(config.llm, load_secrets())
+    reports, flags, usage = run_extraction(rows, provider, config, load_vessels())
+    summary = summarize_extraction(rows, reports)
+    print(
+        f"\nfield accuracy: {summary.fields_correct}/{summary.fields_total} "
+        f"({summary.field_accuracy:.3f}); perfect reports: {summary.perfect_reports}/"
+        f"{summary.reports}; failed extractions: {summary.failed}"
+    )
+    for style, (correct, total) in sorted(summary.by_style.items()):
+        print(f"  {style:<6}{correct}/{total} ({correct / total:.3f})")
+    if summary.wrong_fields:
+        print(f"wrong fields: {dict(summary.wrong_fields.most_common())}")
+        print(f"examples: {', '.join(summary.wrong_examples[:15])}")
+    print("after extraction:")
+    _print_flag_score(score_flags(rows, flags))
+    print(f"cost: ${cost_usd(usage, config.llm):.3f}")
     return 0
 
 
@@ -347,6 +446,24 @@ def main(argv: list[str] | None = None) -> int:
     evaluation.add_argument("--no-judge", action="store_true", help="skip the faithfulness judge")
     evaluation.add_argument("--yes", action="store_true", help="skip the cost confirmation")
     evaluation.set_defaults(handler=_eval)
+
+    commands.add_parser("noon-generate", help="rebuild the synthetic noon reports").set_defaults(
+        handler=_noon_generate
+    )
+    commands.add_parser("noon-check", help="sanity rules on ground truth, no LLM").set_defaults(
+        handler=_noon_check
+    )
+
+    extract = commands.add_parser("extract", help="noon report text file to JSON with flags")
+    extract.add_argument("file")
+    extract.add_argument("--previous", help="JSON of the previous report, for continuity checks")
+    extract.add_argument("--out", help="write the extracted JSON here")
+    extract.set_defaults(handler=_extract)
+
+    extract_eval = commands.add_parser("extract-eval", help="extraction accuracy (paid API)")
+    extract_eval.add_argument("--limit", type=int, help="only the first N reports")
+    extract_eval.add_argument("--yes", action="store_true", help="skip the cost confirmation")
+    extract_eval.set_defaults(handler=_extract_eval)
 
     args = parser.parse_args(argv)
     return _run_with_clear_errors(args)

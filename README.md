@@ -5,7 +5,7 @@ SMS procedures **only from loaded documents**, with an exact citation for every 
 (`[Source, Regulation/Article, page]`), and says "not found in the loaded documents" instead
 of guessing.
 
-> Status: Phase 4 (evaluation). On a 55-question golden set: 44/44 answered questions cite the
+> Status: Phase 5 (noon report extraction added). On a 55-question golden set: 44/44 answered questions cite the
 > expected paragraph, 10/10 out-of-scope questions refused, 1 false refusal, and no claim judged
 > unsupported. Single author, one run per configuration; limitations are in `RESULTS.md`.
 
@@ -87,6 +87,22 @@ relevance threshold ─ none left? → "not found" (no LLM call)
 - Unit expansion (on by default) also passes the other chunks of each retrieved Article or
   section, within a token budget, so a hit on an Article's exceptions brings its main rule too.
 - Provider is configurable: Claude API (default, `claude-opus-5-5`) or a local Ollama model.
+
+## Noon report extraction
+
+A noon report in any format (form, telex, free-text email) becomes validated JSON, and
+deterministic checks flag what does not add up: speed vs distance and time, ROB continuity,
+consumption vs the ship's curve, position jumps, time gaps, IMO check digit, missing and
+impossible values. The LLM transcribes and is told never to correct a value; arithmetic is done
+in code, so the same report always gets the same flags, each citing its procedure paragraph.
+
+On 40 synthetic reports: 920/920 fields correct and 11/11 injected faults caught after extraction,
+with no false alarms. The reports come from three templates by the same author, so this is not
+evidence of accuracy on real reports (see `RESULTS.md`).
+
+```bash
+uv run marcopilot extract data/synthetic/noon_reports/sample_report.txt
+```
 
 ## Copyright approach
 

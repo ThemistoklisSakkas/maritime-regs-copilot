@@ -310,3 +310,54 @@ Limitations of this evaluation: single author for the questions and the system; 
 configuration; 55 questions give wide uncertainty (one question is about 2 % of the answerable
 set); expected evidence checks that the right paragraph is cited, not that the whole answer is
 complete; the out-of-scope set is small.
+
+## Phase 5: Noon report extraction
+
+Dataset: `data/synthetic/noon_reports/dataset.jsonl`, 40 synthetic reports (8 series of 5, three
+fictional ships), seeded and reproducible (`marcopilot noon-generate`). Styles: labelled form,
+telex block, free-text email with decimal commas and dot thousands. 11 faults are injected by an
+explicit plan (speed vs distance, ROB jump, position typo, missing wind, consumption, IMO digit,
+wrong date). Two traps must raise no action flag: a bunkering and explained high consumption.
+
+### Sanity rules alone (no LLM), 2026-10-30
+
+`uv run marcopilot noon-check`: rules run on the ground truth.
+
+| Faults caught | False alarms | Clean reports flagged |
+|---:|---:|---:|
+| 11/11 | 0 | 0/29 |
+
+This tests that the rules work, and nothing more: the same author wrote the faults and the
+rules, so a perfect score is expected. Real reports will have faults nobody planned for.
+
+### Extraction with the LLM
+
+Run on 2026-10-30, `uv run marcopilot extract-eval`, `claude-opus-5-5`, effort `low`. Each report
+is checked against the previous EXTRACTED report, so an extraction error can create or hide a flag.
+
+| Metric | Result |
+|---|---:|
+| Fields correct | 920/920 |
+| Reports with every field correct | 40/40 |
+| Failed extractions | 0 |
+| Form / telex / free-text email | 345/345, 345/345, 230/230 |
+| Injected faults caught after extraction | 11/11 |
+| False alarms | 0 (0/29 clean reports flagged) |
+| Cost | $0.625 ($0.016 per report) |
+
+What this shows: the model transcribed wrong values as written instead of repairing them (all 11
+faults survived extraction), left unstated fields null, and handled decimal commas, dot
+thousands, time zones and telex date stamps on this data.
+
+What it does not show. A perfect score on synthetic data is a sign that the test is easy, not
+that the problem is solved:
+
+- All 40 reports come from three templates written by the author of the system, with the same
+  field order in every report of a style. Real reports vary by master, ship and company.
+- No typos, ambiguous abbreviations, mixed units, forwarded email threads or attachments.
+- `remarks` is scored for presence only, not content. Numeric fields allow a 0.05 tolerance.
+- Local "noon" drifts within a series because time zone changes are not simulated.
+- One run only. The 11 faults are the fault types the rules were written for.
+
+The next meaningful measurement is on real, anonymised noon reports; none were available.
+
