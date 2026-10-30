@@ -370,6 +370,6 @@ Verified on 2026-10-30, without API calls: all three tabs render with no console
 browser, the free noon report check shows the injected fault, and automated UI tests cover
 start-up, the library, the free check and rendering of an answer with citations from a stored
 result. AI extraction through the UI was run live on sample s0r1 ($0.016): the speed fault
-was flagged and the position and UTC time were checked by hand. Live Ask through the UI is
-not yet confirmed. Search models load once
+was flagged and the position and UTC time were checked by hand. Live Ask through the UI was
+confirmed by the user the same day. Search models load once
 per app session, so the cold start seen in the CLI applies only to the first question.
