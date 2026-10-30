@@ -18,6 +18,7 @@ from marcopilot.evaluation.metrics import (
     label_matches,
 )
 from marcopilot.evaluation.runner import (
+    CONFIGS,
     AnswerRecord,
     TranslationCache,
     apply_overrides,
@@ -334,6 +335,13 @@ def test_overrides_change_only_named_fields():
     assert config.answering.expand_units is True
     assert config.answering.max_sources == AppConfig().answering.max_sources
     assert config.retrieval == AppConfig().retrieval
+
+
+def test_configurations_do_not_depend_on_the_settings_default():
+    for default in (True, False):
+        base = apply_overrides(AppConfig(), {"answering": {"expand_units": default}})
+        assert apply_overrides(base, CONFIGS["baseline"]).answering.expand_units is False
+        assert apply_overrides(base, CONFIGS["expand"]).answering.expand_units is True
 
 
 def test_cost_estimate_scales_with_configs_and_judge():

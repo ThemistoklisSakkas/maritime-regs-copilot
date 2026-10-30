@@ -119,8 +119,8 @@ def _ask(args: argparse.Namespace) -> int:
     from marcopilot.retrieval.retriever import build_retriever
 
     config = load_config()
-    if args.expand:
-        config = apply_overrides(config, CONFIGS["expand"])
+    if args.no_expand:
+        config = apply_overrides(config, CONFIGS["baseline"])
     provider = build_provider(config.llm, load_secrets())
     answerer = Answerer(build_retriever(config), provider, config.answering, config.llm)
     result = answerer.answer(args.question, filters=_filters(args))
@@ -327,7 +327,7 @@ def main(argv: list[str] | None = None) -> int:
     ask = commands.add_parser("ask", help="answer a question with cited sources")
     ask.add_argument("question")
     ask.add_argument("--show-sources", action="store_true", help="list the passages used")
-    ask.add_argument("--expand", action="store_true", help="also use sibling chunks of each hit")
+    ask.add_argument("--no-expand", action="store_true", help="only the retrieved chunks")
     _add_filter_arguments(ask)
     ask.set_defaults(handler=_ask)
 

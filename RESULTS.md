@@ -276,8 +276,12 @@ Targeted check of that failure (dev question d17, one run, $0.07):
 | baseline (Phase 3, 2 runs) | partial | no | no | 5/5 | 5 169 |
 | expand | answered | yes | yes | 6/6 | 8 535 |
 
-The default in `settings.yaml` remains `expand_units: false` at this commit. The evidence for
-changing it is one dev question plus no measured harm, not a golden-set gain.
+Decision (2026-10-30): **`expand_units: true` is the new default.** The golden set measured a
+cost (37 % more input tokens, about 14 % total cost, about 1.3 s per question) and no harm, and
+the targeted check fixed a real failure of the worst kind: answering from an Article's
+exceptions while missing its main rule. The evidence is one question in one run, not a
+golden-set gain. The golden-set numbers above were measured per named configuration and are
+unchanged; `ask --no-expand` gives the former behaviour.
 
 Observations:
 

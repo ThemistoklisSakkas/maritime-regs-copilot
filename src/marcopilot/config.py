@@ -77,7 +77,7 @@ class AnsweringConfig(_StrictModel):
     max_sources: int = Field(default=5, gt=0)
     # Unit expansion: also pass the other chunks of each retrieved Article/section, so a hit on
     # Article 2(6) brings Article 2(1) with it, within a total context budget.
-    expand_units: bool = False
+    expand_units: bool = True
     max_context_tokens: int = Field(default=3000, gt=0)
 
 

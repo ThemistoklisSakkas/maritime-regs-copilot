@@ -33,11 +33,21 @@ from marcopilot.retrieval.dense import SentenceTransformerEmbedder
 from marcopilot.retrieval.rerank import CrossEncoderReranker
 from marcopilot.retrieval.retriever import Retriever
 
-# Configurations compared in Phase 4. Each is a set of overrides on settings.yaml.
+# Configurations compared in Phase 4. Each pins every field it depends on, so a later change
+# of default in settings.yaml cannot silently change what a configuration means.
 CONFIGS: dict[str, dict[str, dict[str, Any]]] = {
-    "baseline": {},
-    "expand": {"answering": {"expand_units": True}},
-    "no_rerank": {"retrieval": {"mode": "hybrid"}},
+    "baseline": {
+        "retrieval": {"mode": "hybrid_rerank"},
+        "answering": {"expand_units": False},
+    },
+    "expand": {
+        "retrieval": {"mode": "hybrid_rerank"},
+        "answering": {"expand_units": True},
+    },
+    "no_rerank": {
+        "retrieval": {"mode": "hybrid"},
+        "answering": {"expand_units": False},
+    },
 }
 
 REFUSED = {"not_found", "no_relevant_sources"}

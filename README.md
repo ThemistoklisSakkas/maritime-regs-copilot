@@ -84,6 +84,8 @@ relevance threshold ─ none left? → "not found" (no LLM call)
   independent of what the model chose to mention.
 - Passages are wrapped as data and the system prompt says to ignore instructions inside them
   (prompt-injection hygiene for uploaded company documents).
+- Unit expansion (on by default) also passes the other chunks of each retrieved Article or
+  section, within a token budget, so a hit on an Article's exceptions brings its main rule too.
 - Provider is configurable: Claude API (default, `claude-opus-5-5`) or a local Ollama model.
 
 ## Copyright approach

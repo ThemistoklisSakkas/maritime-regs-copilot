@@ -31,7 +31,7 @@ answering:
   # about -0.6 and +0.9, so the LLM is the second gate (see RESULTS.md, Phase 3).
   min_rerank_score: -1.0
   max_sources: 5                  # retrieved passages given to the LLM
-  expand_units: false             # also give the other chunks of each retrieved Article/section
+  expand_units: true              # also give the other chunks of each retrieved Article/section
   max_context_tokens: 3000        # budget for expansion (approximate tokens)
 
 llm:
