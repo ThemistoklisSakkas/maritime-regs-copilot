@@ -66,7 +66,9 @@ class AnthropicProvider:
 
         self.name = config.anthropic_model
         self._config = config
-        self._client = client or anthropic.Anthropic(api_key=api_key, max_retries=3)
+        self._client = client or anthropic.Anthropic(
+            api_key=api_key, max_retries=3, timeout=config.request_timeout_s
+        )
 
     def _create(self, system: str, user: str, effort: Effort, schema: dict | None):
         output_config: dict = {"effort": effort}

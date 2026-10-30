@@ -5,7 +5,9 @@ SMS procedures **only from loaded documents**, with an exact citation for every 
 (`[Source, Regulation/Article, page]`), and says "not found in the loaded documents" instead
 of guessing.
 
-> Status: Phase 3 (answering). Architecture, results and limitations are added phase by phase.
+> Status: Phase 4 (evaluation). On a 55-question golden set: 44/44 answered questions cite the
+> expected paragraph, 10/10 out-of-scope questions refused, 1 false refusal, and no claim judged
+> unsupported. Single author, one run per configuration; limitations are in `RESULTS.md`.
 
 ## Loaded sources
 

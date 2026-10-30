@@ -77,6 +77,7 @@ class FakeRetriever:
     def __init__(self, hits, mode="hybrid_rerank"):
         self.hits = hits
         self.config = SimpleNamespace(mode=mode)
+        self.chunks = [h.chunk for h in hits]
         self.calls = []
 
     def search(self, query, filters=None, top_k=None, lexical_query=None):

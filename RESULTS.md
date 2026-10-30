@@ -192,3 +192,117 @@ hybrid does not improve for Greek because fusion still mixes in the weaker dense
 the cross-encoder, which now reads the English query, is what recovers the right passage.
 A perfect score on 18 queries written during development is not a quality claim, and d17
 shows that a unit-level "hit" can still miss the paragraph that holds the answer.
+
+## Phase 4: Evaluation on the golden set
+
+Golden set: `data/eval/golden_set.yaml`, 55 questions (45 answerable, 10 out of scope; 5 roles;
+15 Greek). Expected evidence is given at paragraph level and was checked against the source
+texts, not against retrieval output (`tests/test_evaluation.py` verifies every expected
+paragraph exists). Limitation: written by the same author as the system, so wording may lean
+towards the documents' own terms.
+
+Configurations (overrides on `config/settings.yaml`):
+
+| Name | Change |
+|---|---|
+| `baseline` | hybrid BM25 + dense, RRF, cross-encoder rerank top 20, top 5, threshold -1.0 |
+| `expand` | baseline + unit expansion (sibling chunks of retrieved Articles, budget 3 000 tokens) |
+| `no_rerank` | hybrid BM25 + dense with RRF only (no cross-encoder, so no relevance threshold) |
+
+### Retrieval level (2026-10-30, `uv run marcopilot eval-retrieval`)
+
+Greek questions translated once with `effort: low` and cached.
+
+| Config | n | Unit hit@5 | Para hit@5 | Para in LLM context | Para MRR | Mean context tokens | OOS blocked by threshold | Answerable blocked |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 45 | 1.00 | 1.00 | 0.98 | 0.97 | 995 | 0.50 | 0.00 |
+| expand | 45 | 1.00 | 1.00 | 0.98 | 0.97 | 1 629 | 0.50 | 0.00 |
+| no_rerank | 45 | 0.98 | 0.96 | 0.96 | 0.86 | 1 067 | 0.00 | 0.00 |
+
+Observations:
+
+- With translation and re-ranking, the paragraph holding the answer is in the top 5 for all 45
+  answerable questions, at rank 1 for 43 (g20 at rank 2, g43 at rank 3). This is higher than the
+  dev set suggested, which is consistent with the author-bias limitation above: treat it as an
+  upper bound until questions written by other people are added.
+- Unit expansion gives no retrieval gain on this set (the right paragraph is already retrieved)
+  and costs +64 % context tokens. Whether the extra context improves answers is measured at
+  answer level below.
+- Without the cross-encoder, paragraph MRR drops from 0.97 to 0.86 and there is no relevance
+  score to gate on, so no out-of-scope question is stopped before the LLM (vs. 5 of 10).
+- The threshold cost one answerable question: for g43 (noon report speed tolerance) the right
+  chunk was retrieved at rank 3 but scored -1.34, below the -1.0 cut, so the LLM never saw it.
+  This confirms the overlap found in the Phase 3 calibration; the threshold is kept, and the
+  answer-level run shows what this costs.
+
+### Answer level
+
+Run on 2026-10-30, `uv run marcopilot eval`: 55 questions, `claude-opus-5-5`, effort `medium`,
+judge on, one run per configuration. Answers vary between runs (Phase 3), so differences of one
+question are noise. In the `expand` run 4 out-of-scope questions (g48, g49, g50, g55) failed
+with `APITimeoutError`. These were connection failures, not refusal failures. They were re-run
+the same day (`eval --configs expand --ids g48 g49 g50 g55`, $0.07) and all four were refused
+correctly; the expand refusal, cost and token rows below include what is noted in each cell.
+
+| Metric | baseline | expand |
+|---|---:|---:|
+| Paragraph in top 5 retrieved | 45/45 | 45/45 |
+| Answered or partial (answerable) | 44/45 | 44/45 |
+| False refusals (answerable) | 1/45 (g43) | 1/45 (g43) |
+| Correct refusals (out of scope) | 10/10 | 10/10 (6 + 4 re-run) |
+| Answered an out-of-scope question | 0 | 0 |
+| Citation accuracy (answered: cites the expected paragraph) | 44/44 | 44/44 |
+| Key fact recall | 0.97 | 0.97 |
+| Quotes verified verbatim, valid source ids | 202/202 | 213/213 |
+| Judge: supported | 186/202 (0.92) | 198/213 (0.93) |
+| Judge: partially supported | 16/202 (0.08) | 15/213 (0.07) |
+| Judge: not supported | 0/202 | 0/213 |
+| Metadata flags present | 15/15 | 15/15 |
+| Input / output tokens (main run) | 184 041 / 41 738 | 252 479 / 43 236 |
+| Cost including judge | $2.60 | $3.03 (with re-run) |
+| Mean latency per question | 13.9 s | 15.2 s |
+| Mean LLM answer time | 8.2 s | 11.3 s |
+| Mean retrieval time (CPU) | 6.4 s | 5.0 s |
+
+Reading of the comparison: on the golden set, expansion used 37 % more input tokens with no
+measurable quality gain, and no measurable harm. But the golden set did not reproduce the failure
+expansion was built for: the Greek FuelEU scope question lost Art. 2(1), while g01 asks it in
+English and retrieves that paragraph directly.
+
+Targeted check of that failure (dev question d17, one run, $0.07):
+
+| "Σε ποια πλοία εφαρμόζεται ο κανονισμός FuelEU Maritime;" | Status | Art. 2(1) in context | 5 000 GT stated | Claims verified | Input tokens |
+|---|---|---:|---:|---:|---:|
+| baseline (Phase 3, 2 runs) | partial | no | no | 5/5 | 5 169 |
+| expand | answered | yes | yes | 6/6 | 8 535 |
+
+The default in `settings.yaml` remains `expand_units: false` at this commit. The evidence for
+changing it is one dev question plus no measured harm, not a golden-set gain.
+
+Observations:
+
+- **Refusals.** 5 of 10 out-of-scope questions were stopped by the relevance threshold at no LLM
+  cost; the model refused the other 5. None was answered.
+- **g43, the one false refusal.** The threshold removed the correct passage (score -1.34). The
+  model then said "not found" and explicitly declined to reuse a 0.5 knot figure from a
+  charter party procedure that was about something else. The answer was lost, but nothing false
+  was stated. The threshold is left at -1.0: changing it because of a golden-set question would
+  be tuning on the test.
+- **Partial answers can be correct behaviour.** g36 gave the company's 12-month sample rule and
+  said the MARPOL requirement itself is not in the loaded documents.
+- **"Partially supported" needs care.** The judge sees only passage text, so it may mark details
+  taken from source metadata (e.g. the resolution number in g33's first claim) as unsupported.
+  Judge reasons were not stored in this run, so these 16 labels are unexplained; the runner now
+  stores them.
+- **Hallucination 0/202 is a measurement, not a proof.** The judge belongs to the same model
+  family as the answerer, and it ran once per answer.
+- **Key facts** match on substrings, which is weak for single digits. Six such answers were read
+  by hand (g24, g27, g38, g40, g41, g44) and were correct.
+- **Latency.** The 43-65 s seen in Phase 3 was mostly model loading: after the first question
+  (49 s), a question takes about 13 s (~8 s LLM, ~5 s retrieval). That is before the judge.
+- Total cost of the evaluation: $5.62 including the re-run (estimate was $7.70).
+
+Limitations of this evaluation: single author for the questions and the system; one run per
+configuration; 55 questions give wide uncertainty (one question is about 2 % of the answerable
+set); expected evidence checks that the right paragraph is cited, not that the whole answer is
+complete; the out-of-scope set is small.

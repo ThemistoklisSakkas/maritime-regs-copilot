@@ -61,6 +61,7 @@ class LLMConfig(_StrictModel):
     answer_effort: Effort = "medium"
     translation_effort: Effort = "low"
     max_tokens: int = Field(default=8000, gt=0)
+    request_timeout_s: float = Field(default=180.0, gt=0)  # fail fast instead of hanging
     use_fallbacks: bool = True  # re-run a safety-classifier refusal on Anthropic's fallback model
     price_input_per_mtok: float = Field(default=4.0, ge=0)  # USD, for cost reporting only
     price_output_per_mtok: float = Field(default=20.0, ge=0)
@@ -74,6 +75,10 @@ class AnsweringConfig(_StrictModel):
     # answers "not found" without calling the LLM. Calibrated on the dev set (see RESULTS.md).
     min_rerank_score: float = -1.0
     max_sources: int = Field(default=5, gt=0)
+    # Unit expansion: also pass the other chunks of each retrieved Article/section, so a hit on
+    # Article 2(6) brings Article 2(1) with it, within a total context budget.
+    expand_units: bool = False
+    max_context_tokens: int = Field(default=3000, gt=0)
 
 
 RetrievalMode = Literal["bm25", "dense", "hybrid", "hybrid_rerank"]

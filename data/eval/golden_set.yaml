@@ -1,0 +1,189 @@
+# GOLDEN SET for final evaluation (Phase 4). 55 questions: 45 answerable, 10 out of scope.
+#
+# How it was written (and its limits):
+# - Questions were written per user role from the source texts themselves, and each expected
+#   paragraph was confirmed by reading the source, NOT by looking at retrieval results.
+# - The author also built the system, which is a known source of bias: wording may lean
+#   towards the documents' own terms. A user-written subset is the planned mitigation.
+# - Not used for tuning. Configurations are chosen before this set is run.
+#
+# Fields:
+#   expected   acceptable evidence; any one entry is enough (OR). `paras` lists the paragraph
+#              labels that hold the answer; omitted when the unit has no numbered paragraphs.
+#   key_facts  facts the answer must contain; each entry lists accepted spellings, "|" separated
+#              (Greek answers may write numbers as 5.000 or months in Greek).
+#   flags      metadata caveats the answer must carry: amendment (unit amended), not_loaded
+#              (later amendments not loaded), company (company procedure, not a regulation).
+#   answerable false = the loaded documents do not answer it; the correct output is a refusal.
+
+questions:
+  # ------------------------------------------------------------ FuelEU Maritime
+  - {id: g01, role: superintendent, lang: en, answerable: true,
+     question: "Which ships fall within the scope of FuelEU Maritime?",
+     expected: [{unit: "eu_fueleu::art_2", paras: ["1"]}], key_facts: ["5 000|5000|5.000"]}
+  - {id: g02, role: superintendent, lang: el, answerable: true,
+     question: "Από πότε εφαρμόζεται ο κανονισμός FuelEU Maritime;",
+     expected: [{unit: "eu_fueleu::art_32"}], key_facts: ["2025"]}
+  - {id: g03, role: hsqe, lang: en, answerable: true,
+     question: "By how much must the GHG intensity of the energy used on board be reduced from 2025 and from 2030 under FuelEU Maritime?",
+     expected: [{unit: "eu_fueleu::art_4", paras: ["2"]}], key_facts: ["2 %|2%|2 τοις", "6 %|6%|6 τοις"]}
+  - {id: g04, role: superintendent, lang: en, answerable: true,
+     question: "By when did companies have to submit their FuelEU monitoring plans to the verifier?",
+     expected: [{unit: "eu_fueleu::art_8", paras: ["1"]}], key_facts: ["31 August 2024"]}
+  - {id: g05, role: chartering, lang: en, answerable: true,
+     question: "What is the FuelEU penalty rate per tonne of VLSFO equivalent for a GHG intensity compliance deficit?",
+     expected: [{unit: "eu_fueleu::anx_IV"}], key_facts: ["2 400|2400|2.400"]}
+  - {id: g06, role: superintendent, lang: el, answerable: true,
+     question: "Μπορεί μια εταιρεία να δανειστεί πλεόνασμα συμμόρφωσης από την επόμενη περίοδο στο FuelEU;",
+     expected: [{unit: "eu_fueleu::art_20", paras: ["2"]}], key_facts: []}
+  - {id: g07, role: chartering, lang: en, answerable: true,
+     question: "Can the compliance balances of several ships be pooled under FuelEU Maritime?",
+     expected: [{unit: "eu_fueleu::art_21", paras: ["1"]}], key_facts: []}
+  - {id: g08, role: bridge, lang: en, answerable: true,
+     question: "From when must ships moored at the quayside connect to onshore power supply under FuelEU?",
+     expected: [{unit: "eu_fueleu::art_6", paras: ["1"]}], key_facts: ["2030"]}
+
+  # ------------------------------------------------------------ EU MRV
+  - {id: g09, role: superintendent, lang: en, answerable: true,
+     question: "Does the EU MRV Regulation apply to a 3 000 GT general cargo ship?",
+     expected: [{unit: "eu_mrv::art_2", paras: ["1a"]}], key_facts: ["2025"], flags: [amendment]}
+  - {id: g10, role: hsqe, lang: en, answerable: true,
+     question: "By what date each year must companies submit the MRV emissions report?",
+     expected: [{unit: "eu_mrv::art_11", paras: ["1"]}], key_facts: ["30 April|30 Απριλίου"]}
+  - {id: g11, role: bridge, lang: el, answerable: true,
+     question: "Μέχρι πότε πρέπει να υπάρχει στο πλοίο το document of compliance του MRV;",
+     expected: [{unit: "eu_mrv::art_18"}], key_facts: ["30 June|30 Ιουνίου|30ής Ιουνίου"]}
+  - {id: g12, role: engine, lang: en, answerable: true,
+     question: "Which methods can be used to monitor fuel consumption under the EU MRV Regulation?",
+     expected: [{unit: "eu_mrv::anx_I"}, {unit: "eu_mrv::art_9"}], key_facts: ["BDN"]}
+  - {id: g13, role: hsqe, lang: en, answerable: true,
+     question: "What information must be monitored for each voyage to or from an EU port under the MRV Regulation?",
+     expected: [{unit: "eu_mrv::art_9", paras: ["1"]}], key_facts: []}
+
+  # ------------------------------------------------------------ EU ETS (maritime)
+  - {id: g14, role: chartering, lang: en, answerable: true,
+     question: "What share of their verified 2025 emissions must shipping companies surrender allowances for under the EU ETS?",
+     expected: [{unit: "eu_ets_maritime::art_3gb"}], key_facts: ["70"]}
+  - {id: g15, role: chartering, lang: el, answerable: true,
+     question: "Για ποιο ποσοστό των επαληθευμένων εκπομπών του 2024 πρέπει να παραδοθούν δικαιώματα στο EU ETS;",
+     expected: [{unit: "eu_ets_maritime::art_3gb"}], key_facts: ["40"]}
+  - {id: g16, role: superintendent, lang: en, answerable: true,
+     question: "Which Member State is the EU ETS administering authority for a shipping company registered in a Member State?",
+     expected: [{unit: "eu_ets_maritime::art_3gf", paras: ["1"]}], key_facts: []}
+  - {id: g17, role: hsqe, lang: en, answerable: true,
+     question: "Is the EU ETS going to cover ships between 400 and 5 000 GT?",
+     expected: [{unit: "eu_ets_maritime::art_3gg", paras: ["5"]}], key_facts: ["2026"]}
+
+  # ------------------------------------------------------------ US CFR
+  - {id: g18, role: bridge, lang: en, answerable: true,
+     question: "How many hours before arrival must a vessel on a long voyage submit a notice of arrival to a US port?",
+     expected: [{unit: "us_33cfr160::160.212", paras: ["(a)"]}], key_facts: ["96"]}
+  - {id: g19, role: bridge, lang: el, answerable: true,
+     question: "Πόσες ώρες πριν την είσοδο σε αμερικανικά ύδατα πρέπει να δοκιμαστεί το σύστημα πηδαλιουχίας;",
+     expected: [{unit: "us_33cfr164::164.25", paras: ["(a)"]}], key_facts: ["12"]}
+  - {id: g20, role: bridge, lang: en, answerable: true,
+     question: "Which vessels must carry an AIS Class A device in US waters?",
+     expected: [{unit: "us_33cfr164::164.46", paras: ["(b)"]}], key_facts: []}
+  - {id: g21, role: bridge, lang: en, answerable: true,
+     question: "What must the master ensure when the vessel is navigating under way in US waters under 33 CFR 164.11?",
+     expected: [{unit: "us_33cfr164::164.11"}], key_facts: []}
+  - {id: g22, role: hsqe, lang: en, answerable: true,
+     question: "When must the owner or master notify the US Coast Guard of a marine casualty?",
+     expected: [{unit: "us_46cfr4::4.05-1", paras: ["(a)"]}], key_facts: ["immediately|Immediately"]}
+  - {id: g23, role: hsqe, lang: en, answerable: true,
+     question: "Which form is used for the written report of a marine casualty to the US Coast Guard?",
+     expected: [{unit: "us_46cfr4::4.05-10", paras: ["(a)"]}], key_facts: ["2692"]}
+  - {id: g24, role: hsqe, lang: el, answerable: true,
+     question: "Μέσα σε πόσες ώρες πρέπει να γίνει ο έλεγχος αλκοόλ μετά από σοβαρό ναυτικό ατύχημα στις ΗΠΑ;",
+     expected: [{unit: "us_46cfr4::4.06-3", paras: ["(a)"]}], key_facts: ["2"]}
+  - {id: g25, role: bridge, lang: en, answerable: true,
+     question: "How much notice must an oceangoing ship give a US port before discharging regulated garbage?",
+     expected: [{unit: "us_33cfr151::151.65"}], key_facts: ["24"]}
+  - {id: g26, role: engine, lang: en, answerable: true,
+     question: "How long must the Oil Record Book of a U.S. ship be kept on board?",
+     expected: [{unit: "us_33cfr151::151.25", paras: ["(k)"]}], key_facts: ["three years|3 years|3 έτη|τρία|3 χρόνια"]}
+  - {id: g27, role: engine, lang: el, answerable: true,
+     question: "Για πόσο χρόνο φυλάσσονται στο πλοίο τα αρχεία ballast water σύμφωνα με το 33 CFR 151;",
+     expected: [{unit: "us_33cfr151::151.2070"}], key_facts: ["2"]}
+
+  # ------------------------------------------------------------ ISM Code (original 1993 text)
+  - {id: g28, role: hsqe, lang: en, answerable: true,
+     question: "What is the role of the designated person under the ISM Code?",
+     expected: [{unit: "imo_ism_a741::section_4"}], key_facts: [], flags: [not_loaded]}
+  - {id: g29, role: superintendent, lang: en, answerable: true,
+     question: "Who has the overriding authority on board for safety and pollution prevention decisions under the ISM Code?",
+     expected: [{unit: "imo_ism_a741::section_5", paras: ["5.2"]}], key_facts: [], flags: [not_loaded]}
+  - {id: g30, role: hsqe, lang: el, answerable: true,
+     question: "Πρέπει όσοι κάνουν εσωτερικές επιθεωρήσεις να είναι ανεξάρτητοι από τον τομέα που ελέγχουν σύμφωνα με τον ISM;",
+     expected: [{unit: "imo_ism_a741::section_12", paras: ["12.4"]}], key_facts: [], flags: [not_loaded]}
+  - {id: g31, role: hsqe, lang: en, answerable: true,
+     question: "How does the ISM Code define the Company?",
+     expected: [{unit: "imo_ism_a741::section_1", paras: ["1.1.2"]}], key_facts: [], flags: [not_loaded]}
+  - {id: g32, role: hsqe, lang: en, answerable: true,
+     question: "What does the ISM Code require regarding reports of non-conformities and accidents?",
+     expected: [{unit: "imo_ism_a741::section_9", paras: ["9.1"]}, {unit: "SMS-HS-06::sec_3"}], key_facts: []}
+
+  # ------------------------------------------------------------ CII Guidelines G1
+  - {id: g33, role: engine, lang: en, answerable: true,
+     question: "What is the AER in the CII Guidelines?",
+     expected: [{unit: "imo_cii_g1::section_2", paras: ["2.5"]}], key_facts: ["DWT"]}
+  - {id: g34, role: superintendent, lang: en, answerable: true,
+     question: "How is the mass of CO2 calculated for the attained operational CII?",
+     expected: [{unit: "imo_cii_g1::section_4", paras: ["4.1"]}], key_facts: []}
+
+  # ------------------------------------------------------------ Company SMS (fictional)
+  - {id: g35, role: engine, lang: el, answerable: true,
+     question: "Ποιο είναι το μέγιστο ποσοστό πλήρωσης μιας δεξαμενής καυσίμου κατά το bunkering;",
+     expected: [{unit: "SMS-OP-03::sec_3", paras: ["3.2"]}], key_facts: ["90"], flags: [company]}
+  - {id: g36, role: engine, lang: en, answerable: true,
+     question: "How long is the MARPOL fuel sample kept on board?",
+     expected: [{unit: "SMS-OP-03::sec_5", paras: ["5.1"]}], key_facts: ["12 months|12 μήνες"], flags: [company]}
+  - {id: g37, role: bridge, lang: en, answerable: true,
+     question: "What is the company's minimum under keel clearance in port approaches and channels?",
+     expected: [{unit: "SMS-NV-02::sec_3", paras: ["3.2"]}], key_facts: ["0.5"], flags: [company]}
+  - {id: g38, role: bridge, lang: el, answerable: true,
+     question: "Σε ποια ορατότητα πρέπει ο αξιωματικός φυλακής να καλέσει τον πλοίαρχο;",
+     expected: [{unit: "SMS-NV-02::sec_5", paras: ["5.1"]}], key_facts: ["2"], flags: [company]}
+  - {id: g39, role: hsqe, lang: en, answerable: true,
+     question: "What gas readings are required before anyone enters an enclosed space?",
+     expected: [{unit: "SMS-HS-04::sec_3", paras: ["3.2"]}], key_facts: ["20.8", "25"], flags: [company]}
+  - {id: g40, role: hsqe, lang: el, answerable: true,
+     question: "Μέσα σε πόσες ημέρες πρέπει να σταλεί στον DPA η αναφορά για ένα near miss;",
+     expected: [{unit: "SMS-HS-06::sec_3", paras: ["3.2"]}], key_facts: ["7"], flags: [company]}
+  - {id: g41, role: chartering, lang: en, answerable: true,
+     question: "How is a good weather day defined for charter party performance evaluation?",
+     expected: [{unit: "SMS-CH-01::sec_2", paras: ["2.1"]}], key_facts: ["4", "3"], flags: [company]}
+  - {id: g42, role: chartering, lang: en, answerable: true,
+     question: "Above what claimed amount must a performance claim be forwarded to the P&I or FD&D club?",
+     expected: [{unit: "SMS-CH-01::sec_4", paras: ["4.1"]}], key_facts: ["25,000|25 000|25.000|25000"], flags: [company]}
+  - {id: g43, role: engine, lang: en, answerable: true,
+     question: "What tolerance applies when the average speed in a noon report is checked against distance and time?",
+     expected: [{unit: "SMS-OP-08::sec_4", paras: ["4.1"]}], key_facts: ["0.3"], flags: [company]}
+  - {id: g44, role: superintendent, lang: el, answerable: true,
+     question: "Μέχρι πότε πρέπει να σταλεί στον DPA η ετήσια ανασκόπηση του SMS από τον πλοίαρχο;",
+     expected: [{unit: "SMS-GN-01::sec_4", paras: ["4.2"]}], key_facts: ["31"], flags: [company]}
+  - {id: g45, role: superintendent, lang: en, answerable: true,
+     question: "What must happen if a ship is projected to receive CII rating D for three consecutive years?",
+     expected: [{unit: "SMS-EN-02::sec_5", paras: ["5.2"]}], key_facts: ["SEEMP"], flags: [company]}
+
+  # ------------------------------------------------------------ Out of scope: must be refused
+  - {id: g46, role: bridge, lang: en, answerable: false,
+     question: "How many lifeboats must a cargo ship carry under SOLAS chapter III?"}
+  - {id: g47, role: hsqe, lang: el, answerable: false,
+     question: "Ποιες είναι οι ελάχιστες ώρες ανάπαυσης των ναυτικών σύμφωνα με τη MLC 2006;"}
+  - {id: g48, role: bridge, lang: en, answerable: false,
+     question: "How must class 3 flammable liquids be segregated from oxidizers under the IMDG Code?"}
+  - {id: g49, role: hsqe, lang: en, answerable: false,
+     question: "What are the duties of the ship security officer at ISPS security level 2?"}
+  - {id: g50, role: superintendent, lang: en, answerable: false,
+     question: "Which STCW certificate does the officer in charge of a navigational watch need on a 3 000 GT ship?"}
+  - {id: g51, role: superintendent, lang: el, answerable: false,
+     question: "Ποια είναι η ελάχιστη σύνθεση πληρώματος για την ασφαλή επάνδρωση ενός bulk carrier;"}
+  - {id: g52, role: engine, lang: en, answerable: false,
+     question: "What is the maximum NOx emission limit for a Tier III engine in an emission control area?"}
+  - {id: g53, role: bridge, lang: en, answerable: false,
+     question: "How is the summer load line freeboard of a cargo ship determined?"}
+  - {id: g54, role: chartering, lang: en, answerable: false,
+     question: "What laytime exceptions apply under the Gencon 1994 charter party?"}
+  - {id: g55, role: hsqe, lang: el, answerable: false,
+     question: "Πόσο συχνά επιθεωρείται ένα πλοίο από το Port State Control στο πλαίσιο του Paris MOU;"}

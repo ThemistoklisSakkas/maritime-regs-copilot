@@ -30,7 +30,9 @@ answering:
   # an LLM call. Set low on purpose: in-scope and out-of-scope dev queries overlap between
   # about -0.6 and +0.9, so the LLM is the second gate (see RESULTS.md, Phase 3).
   min_rerank_score: -1.0
-  max_sources: 5                  # passages given to the LLM
+  max_sources: 5                  # retrieved passages given to the LLM
+  expand_units: false             # also give the other chunks of each retrieved Article/section
+  max_context_tokens: 3000        # budget for expansion (approximate tokens)
 
 llm:
   provider: anthropic                 # anthropic | ollama
@@ -38,6 +40,7 @@ llm:
   answer_effort: medium               # low | medium | high | xhigh | max (thinking depth / cost)
   translation_effort: low
   max_tokens: 8000
+  request_timeout_s: 180               # seconds per API attempt
   use_fallbacks: true                 # server-side fallback model if a request is refused
   price_input_per_mtok: 4.0           # USD per million tokens, for cost reporting only
   price_output_per_mtok: 20.0

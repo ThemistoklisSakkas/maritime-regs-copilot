@@ -80,6 +80,7 @@ class LLMAnswer(BaseModel):
 class VerifiedClaim:
     statement: str
     citations: list[str]  # rendered from chunk metadata, e.g. "[EU MRV, Article 2(1)-(1b)]"
+    chunk_ids: list[str]  # the cited chunks, for evaluation
     quote: str
     quote_verified: bool  # quote found verbatim in one of the cited passages
     sources_valid: bool  # every cited id was one of the passages given to the model
@@ -99,11 +100,13 @@ class AnswerResult:
     missing: str = ""
     model_caveats: list[str] = field(default_factory=list)
     metadata_caveats: list[str] = field(default_factory=list)
-    sources: list[Hit] = field(default_factory=list)
+    retrieved: list[Hit] = field(default_factory=list)  # top-k from the retriever
+    sources: list[Hit] = field(default_factory=list)  # what the LLM saw (filtered / expanded)
     translated_query: str | None = None
     usage: LLMUsage = field(default_factory=LLMUsage)
     model: str = ""
     latency_s: float = 0.0
+    timings: dict[str, float] = field(default_factory=dict)  # seconds per stage
     stop_reason: str = ""
 
     @property
@@ -167,11 +170,13 @@ def build_user_message(question: str, hits: list[Hit]) -> str:
 
 
 _QUOTE_CHARS = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
+# Consolidated EUR-Lex texts mark amended wording inline: "►M2 greenhouse gas ◄".
+_AMENDMENT_MARKERS = re.compile(r"[►▼]\s?[A-Z]\d*|◄")
 
 
 def normalise(text: str) -> str:
-    """Case, whitespace and typographic-quote insensitive form for verbatim checks."""
-    text = text.translate(_QUOTE_CHARS).lower()
+    """Case, whitespace, quote-style and amendment-marker insensitive form for verbatim checks."""
+    text = _AMENDMENT_MARKERS.sub(" ", text).translate(_QUOTE_CHARS).lower()
     return re.sub(r"\s+", " ", text).strip().strip(".;:,\"' ")
 
 
@@ -190,6 +195,7 @@ def verify_claims(answer: LLMAnswer, hits: list[Hit]) -> list[VerifiedClaim]:
             VerifiedClaim(
                 statement=claim.statement,
                 citations=citations,
+                chunk_ids=[c.chunk_id for c in cited],
                 quote=claim.quote,
                 quote_verified=quote_in_sources(claim.quote, cited),
                 sources_valid=bool(claim.source_ids) and len(cited) == len(claim.source_ids),
@@ -230,6 +236,39 @@ def metadata_caveats(chunks: list[Chunk], today: date) -> list[str]:
     return list(dict.fromkeys(caveats))
 
 
+# --------------------------------------------------------------------------- unit expansion
+
+
+def expand_units(hits: list[Hit], all_chunks: list[Chunk], budget_tokens: int) -> list[Hit]:
+    """Add the sibling chunks of each retrieved unit, in document order, within a token budget.
+
+    Retrieved chunks are always kept. Siblings are added hit by hit (best hit first), so the
+    budget goes to the most relevant Articles. Siblings inherit their parent hit's score.
+    """
+    by_unit: dict[tuple[str, str], list[Chunk]] = {}
+    for chunk in all_chunks:
+        by_unit.setdefault((chunk.doc_id, chunk.unit_id), []).append(chunk)
+    retrieved_ids = {h.chunk.chunk_id for h in hits}
+    used = sum(h.chunk.n_tokens for h in hits)
+    seen: set[str] = set()
+    expanded: list[Hit] = []
+    for hit in hits:
+        for chunk in by_unit.get((hit.chunk.doc_id, hit.chunk.unit_id), [hit.chunk]):
+            if chunk.chunk_id in seen:
+                continue
+            if chunk.chunk_id in retrieved_ids:
+                if chunk.chunk_id == hit.chunk.chunk_id:
+                    expanded.append(hit)
+                    seen.add(chunk.chunk_id)
+                continue  # another retrieved chunk: added when its own hit comes up
+            if used + chunk.n_tokens > budget_tokens:
+                continue
+            expanded.append(Hit(chunk, hit.score))
+            seen.add(chunk.chunk_id)
+            used += chunk.n_tokens
+    return expanded
+
+
 # --------------------------------------------------------------------------- pipeline
 
 
@@ -248,41 +287,59 @@ class Answerer:
         self.llm = llm
         self.today = today or date.today()
 
-    def retrieve(
-        self, question: str, filters: SearchFilters | None = None
-    ) -> tuple[list[Hit], str | None, LLMUsage]:
-        translated, usage = None, LLMUsage()
-        if self.answering.translate_queries:
-            translated, usage = translate_query(
-                question, self.provider, self.llm.translation_effort
-            )
-        hits = self.retriever.search(
-            question, filters=filters, top_k=self.answering.max_sources, lexical_query=translated
-        )
-        return hits, translated, usage
-
     def relevant(self, hits: list[Hit]) -> list[Hit]:
         """Drop passages the cross-encoder scored as irrelevant (only meaningful with rerank)."""
         if self.retriever.config.mode != "hybrid_rerank":
             return hits
         return [h for h in hits if h.score >= self.answering.min_rerank_score]
 
-    def answer(self, question: str, filters: SearchFilters | None = None) -> AnswerResult:
+    def prepare(
+        self, question: str, filters: SearchFilters | None = None, translated: str | None = None
+    ) -> AnswerResult:
+        """Everything before the answer call: translation, retrieval, filtering, expansion.
+
+        Pass `translated` to reuse a cached translation (evaluation runs).
+        """
         started = time.perf_counter()
         language = "el" if needs_translation(question) else "en"
-        hits, translated, usage = self.retrieve(question, filters)
-        result = AnswerResult(question, language, "error", translated_query=translated)
+        usage = LLMUsage()
+        if translated is None and self.answering.translate_queries:
+            translated, usage = translate_query(
+                question, self.provider, self.llm.translation_effort
+            )
+        after_translation = time.perf_counter()
+        hits = self.retriever.search(
+            question, filters=filters, top_k=self.answering.max_sources, lexical_query=translated
+        )
         sources = self.relevant(hits)
-        result.sources = sources
+        if sources and self.answering.expand_units:
+            sources = expand_units(
+                sources, self.retriever.chunks, self.answering.max_context_tokens
+            )
+        result = AnswerResult(question, language, "error", translated_query=translated)
+        result.retrieved, result.sources, result.usage = hits, sources, usage
+        result.timings = {
+            "translate_s": after_translation - started,
+            "retrieve_s": time.perf_counter() - after_translation,
+        }
+        result.latency_s = time.perf_counter() - started
+        return result
 
+    def answer(
+        self, question: str, filters: SearchFilters | None = None, translated: str | None = None
+    ) -> AnswerResult:
+        started = time.perf_counter()
+        result = self.prepare(question, filters, translated)
+        sources, usage = result.sources, result.usage
         if not sources:
             result.status = "no_relevant_sources"
-            result.usage, result.latency_s = usage, time.perf_counter() - started
             return result
 
+        answer_started = time.perf_counter()
         llm_result = self.provider.structured(
             SYSTEM_PROMPT, build_user_message(question, sources), LLMAnswer, self.llm.answer_effort
         )
+        result.timings["answer_s"] = time.perf_counter() - answer_started
         result.usage = usage + llm_result.usage
         result.model, result.stop_reason = llm_result.model, llm_result.stop_reason
         result.latency_s = time.perf_counter() - started

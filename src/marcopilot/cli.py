@@ -1,7 +1,7 @@
 """Command-line entry point: `marcopilot <command>`.
 
-Commands: show-config, fetch, ingest, show-chunk, index, search, retrieval-check, ask.
-Later phases add eval and extract.
+Commands: show-config, fetch, ingest, show-chunk, index, search, retrieval-check, ask,
+eval-retrieval, eval. Phase 5 adds extract.
 """
 
 from __future__ import annotations
@@ -115,9 +115,12 @@ def _add_filter_arguments(parser: argparse.ArgumentParser) -> None:
 def _ask(args: argparse.Namespace) -> int:
     from marcopilot.answering.answer import Answerer
     from marcopilot.answering.llm import build_provider, cost_usd
+    from marcopilot.evaluation.runner import CONFIGS, apply_overrides
     from marcopilot.retrieval.retriever import build_retriever
 
     config = load_config()
+    if args.expand:
+        config = apply_overrides(config, CONFIGS["expand"])
     provider = build_provider(config.llm, load_secrets())
     answerer = Answerer(build_retriever(config), provider, config.answering, config.llm)
     result = answerer.answer(args.question, filters=_filters(args))
@@ -154,6 +157,86 @@ def _search(args: argparse.Namespace) -> int:
         print(f"   {hit.chunk.text[:220].replace(chr(10), ' ')}...")
     if not hits:
         print("no results (check the filters)")
+    return 0
+
+
+def _eval_setup(config, need_provider: bool):
+    from marcopilot.answering.llm import LLMError, build_provider
+    from marcopilot.evaluation.runner import EvalSetup, TranslationCache
+    from marcopilot.ingestion.pipeline import load_chunks
+
+    try:
+        provider = build_provider(config.llm, load_secrets())
+    except LLMError:
+        if need_provider:
+            raise
+        provider = None  # retrieval-only: Greek questions run untranslated
+    cache = TranslationCache(
+        config.paths.processed_dir / "eval_translations.json",
+        provider,
+        config.llm.translation_effort,
+    )
+    return EvalSetup(config, load_chunks(config.paths.processed_dir), provider), cache
+
+
+def _eval_retrieval(args: argparse.Namespace) -> int:
+    from marcopilot.evaluation.golden import load_golden_set
+    from marcopilot.evaluation.runner import retrieval_eval
+
+    config = load_config()
+    setup, cache = _eval_setup(config, need_provider=False)
+    if setup.provider is None:
+        print("note: no API key, Greek questions are searched untranslated")
+    rows = retrieval_eval(setup, args.configs, load_golden_set(), cache)
+    header = (
+        f"{'config':<11}{'n':>4}{'unit@5':>8}{'para@5':>8}{'para in ctx':>12}{'para MRR':>10}"
+        f"{'ctx tokens':>11}{'gate: OOS':>10}{'gate: in':>9}"
+    )
+    print(header)
+    print("-" * len(header))
+    for r in rows:
+        print(
+            f"{r.config:<11}{r.n:>4}{r.unit_hit:>8.2f}{r.para_hit:>8.2f}{r.para_in_context:>12.2f}"
+            f"{r.para_mrr:>10.2f}{r.mean_context_tokens:>11.0f}"
+            f"{r.gate_blocks_unanswerable:>10.2f}{r.gate_blocks_answerable:>9.2f}"
+        )
+    return 0
+
+
+def _eval(args: argparse.Namespace) -> int:
+    from marcopilot.evaluation.golden import load_golden_set
+    from marcopilot.evaluation.runner import answer_eval, estimate_cost, save_run, summarize
+
+    config = load_config()
+    questions = load_golden_set()
+    if args.ids:
+        questions = [q for q in questions if q.id in args.ids]
+    if args.limit:
+        questions = questions[: args.limit]
+    estimate = estimate_cost(len(questions), len(args.configs), not args.no_judge)
+    print(
+        f"{len(questions)} questions x {len(args.configs)} configs "
+        f"({', '.join(args.configs)}), judge {'off' if args.no_judge else 'on'}: "
+        f"estimated cost ~${estimate:.2f}"
+    )
+    if not args.yes and input("Proceed? [y/N] ").strip().lower() != "y":
+        print("cancelled")
+        return 1
+    setup, cache = _eval_setup(config, need_provider=True)
+    records, summaries = [], {}
+    for name in args.configs:
+        config_records = answer_eval(setup, name, questions, cache, judge=not args.no_judge)
+        records += config_records
+        summaries[name] = summarize(config_records)
+    run_dir = save_run(config.paths.processed_dir, records, summaries)
+
+    names = list(summaries)
+    print("\n" + f"{'metric':<26}" + "".join(f"{n:>12}" for n in names))
+    print("-" * (26 + 12 * len(names)))
+    for metric in summaries[names[0]]:
+        values = "".join(f"{summaries[n][metric]:>12.3f}" for n in names)
+        print(f"{metric:<26}{values}")
+    print(f"\nper-question records: {run_dir}")
     return 0
 
 
@@ -244,8 +327,26 @@ def main(argv: list[str] | None = None) -> int:
     ask = commands.add_parser("ask", help="answer a question with cited sources")
     ask.add_argument("question")
     ask.add_argument("--show-sources", action="store_true", help="list the passages used")
+    ask.add_argument("--expand", action="store_true", help="also use sibling chunks of each hit")
     _add_filter_arguments(ask)
     ask.set_defaults(handler=_ask)
+
+    config_names = ["baseline", "expand", "no_rerank"]
+    eval_retrieval = commands.add_parser(
+        "eval-retrieval", help="golden set, retrieval metrics only (no answer calls)"
+    )
+    eval_retrieval.add_argument("--configs", nargs="+", choices=config_names, default=config_names)
+    eval_retrieval.set_defaults(handler=_eval_retrieval)
+
+    evaluation = commands.add_parser("eval", help="golden set, end-to-end answers (paid API)")
+    evaluation.add_argument(
+        "--configs", nargs="+", choices=config_names, default=["baseline", "expand"]
+    )
+    evaluation.add_argument("--ids", nargs="+", help="only these question ids, e.g. g01 g46")
+    evaluation.add_argument("--limit", type=int, help="only the first N questions")
+    evaluation.add_argument("--no-judge", action="store_true", help="skip the faithfulness judge")
+    evaluation.add_argument("--yes", action="store_true", help="skip the cost confirmation")
+    evaluation.set_defaults(handler=_eval)
 
     args = parser.parse_args(argv)
     return _run_with_clear_errors(args)
