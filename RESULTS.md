@@ -361,3 +361,15 @@ that the problem is solved:
 
 The next meaningful measurement is on real, anonymised noon reports; none were available.
 
+
+## Phase 6: App
+
+Streamlit app with Ask, Document library and Noon reports tabs (`app/streamlit_app.py`).
+
+Verified on 2026-10-30, without API calls: all three tabs render with no console errors in a
+browser, the free noon report check shows the injected fault, and automated UI tests cover
+start-up, the library, the free check and rendering of an answer with citations from a stored
+result. AI extraction through the UI was run live on sample s0r1 ($0.016): the speed fault
+was flagged and the position and UTC time were checked by hand. Live Ask through the UI is
+not yet confirmed. Search models load once
+per app session, so the cold start seen in the CLI applies only to the first question.

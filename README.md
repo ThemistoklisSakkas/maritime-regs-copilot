@@ -5,9 +5,109 @@ SMS procedures **only from loaded documents**, with an exact citation for every 
 (`[Source, Regulation/Article, page]`), and says "not found in the loaded documents" instead
 of guessing.
 
-> Status: Phase 5 (noon report extraction added). On a 55-question golden set: 44/44 answered questions cite the
-> expected paragraph, 10/10 out-of-scope questions refused, 1 false refusal, and no claim judged
-> unsupported. Single author, one run per configuration; limitations are in `RESULTS.md`.
+It also turns noon reports into validated JSON and flags the ones that do not add up. Built as a
+portfolio project for shipping digitalization, to the standard a technical or HSQE department
+would want to check: every answer can be traced to a paragraph, and every number below can be
+reproduced from this repository.
+
+**A demonstration, not an operational tool.** The company in it is fictional, the ISM Code
+loaded is the original 1993 text, and SOLAS, MARPOL and other licensed conventions are not
+included. Always read the regulation itself.
+
+## Results
+
+| Measured on a 55-question golden set (45 answerable, 10 out of scope, English and Greek) | |
+|---|---:|
+| Answer paragraph retrieved in the top 5 | 45/45 |
+| Answered questions citing the expected paragraph | 44/44 |
+| Out-of-scope questions correctly refused | 10/10 |
+| Answerable questions wrongly refused | 1/45 |
+| Quotes found verbatim in the cited passage | 202/202 |
+| Claims the judge found unsupported | 0/202 (8 % partially supported) |
+| Cost and latency per question | ~$0.05, ~13 s after models load |
+
+| Measured on 40 synthetic noon reports (form, telex, free-text email) | |
+|---|---:|
+| Fields extracted correctly | 920/920 |
+| Injected faults flagged after extraction | 11/11 |
+| False alarms on clean reports | 0/29 |
+
+**Read these with the limitations below.** The questions and the reports were written by the
+author of the system, there was one run per configuration, and no real user or real noon report
+was involved. Treat them as an upper bound. All numbers, configurations and the reasoning behind
+each decision are in [`RESULTS.md`](RESULTS.md).
+
+## Architecture
+
+```mermaid
+flowchart TD
+    subgraph Ingestion["Ingestion (offline)"]
+        M[sources.yaml manifest] --> F[Fetch + SHA-256 log]
+        F --> P[Parsers: EUR-Lex, eCFR, PDF, SMS]
+        L[Licensed PDFs, local only] --> P
+        P --> C[Structure-aware chunks with citation metadata]
+        C --> I[BM25 index + cached embeddings]
+    end
+
+    subgraph Answering["Answering (per question)"]
+        Q[Question, English or Greek] --> T[Translate for keyword search]
+        T --> R[Hybrid search + RRF + filters]
+        I --> R
+        R --> X[Cross-encoder re-rank]
+        X --> G{Any relevant passage?}
+        G -- no --> NF[Not found, no LLM call]
+        G -- yes --> E[Add sibling chunks of each Article]
+        E --> LLM[Claude: claims, source ids, verbatim quotes]
+        LLM --> V[Code: render citations, verify quotes, add caveats]
+        V --> A[Answer with clickable sources]
+    end
+
+    subgraph Noon["Noon reports"]
+        NR[Report text] --> NL[Claude: transcribe, never correct]
+        NL --> J[Validated JSON]
+        J --> CK[Code: arithmetic and physics checks]
+        CK --> FL[Flags for a person to review]
+    end
+```
+
+The rule throughout: **the LLM does what needs interpretation, the code does whatever can be
+checked.** The model never writes a citation string, never does the arithmetic on a noon report,
+and never decides alone whether a caveat is shown.
+
+## App
+
+```bash
+uv run streamlit run app/streamlit_app.py
+```
+
+- **Ask:** chat in English or Greek, with each citation expanding to its source passage and the
+  quoted sentence highlighted. Filters for jurisdiction, ship type and date.
+- **Document library:** what is loaded, its version, amendments and licence, with a browser for
+  every Article and section.
+- **Noon reports:** paste or pick a report, extract it, and see flags next to the JSON.
+
+## Limitations
+
+- **Evaluation:** one author for questions and system; one run per configuration although answers
+  vary between runs; 55 questions leave wide uncertainty; the judge is the same model family as
+  the answerer. No real users.
+- **Coverage:** no SOLAS, MARPOL, STCW or MLC. EU ETS is limited to Art. 3g-3gg. FuelEU is the
+  original OJ text, without the corrigendum.
+- **Currency:** the ISM Code is the 1993 text and later amendments are only listed as metadata.
+  Nothing updates sources automatically, and `effective_date` records when a loaded text applies
+  from, not when it was superseded. Article-level dates (e.g. FuelEU Art. 8-9) are not modelled.
+- **Extraction quality:** formulae published as images are missing, and OCR errors remain in the
+  ISM text.
+- **Retrieval:** the relevance threshold cannot fully separate in-scope from out-of-scope
+  questions and cost one correct answer (g43). Unit expansion rests on one targeted check.
+- **Noon reports:** synthetic reports from three templates only; no typos, attachments or mixed
+  units; rules cover the fault types they were written for.
+- **Language:** the UI, the metadata caveats and the quotes are in English even for Greek
+  questions; some caveats can appear twice.
+- **Not production software:** no authentication, usage logging or monitoring. The app binds to
+  localhost because it spends API credit. Company documents sent to a cloud API raise a data
+  residency question that must be answered first. The Ollama provider is implemented and unit
+  tested but was never run against a live model.
 
 ## Loaded sources
 
@@ -33,12 +133,8 @@ Amendment information is kept as metadata: consolidated EUR-Lex markers become `
 per article, eCFR source notes become `history` per section, and the manifest lists known
 amendments that are not part of the loaded text (e.g. for the ISM Code).
 
-Known limitations of Phase 1:
-
-- Formulae that EUR-Lex publishes as images are replaced by `[formula or image not extracted]`.
-- The ISM Code PDF is an OCR scan, so some words contain recognition errors.
-- HTML/XML sources have no page numbers; they are cited by Article/section and paragraph.
-- Token counts are approximate (words + punctuation), not a specific model's tokenizer.
+HTML/XML sources have no page numbers, so they are cited by Article or section and paragraph.
+Formulae that EUR-Lex publishes as images are replaced by `[formula or image not extracted]`.
 
 ## Retrieval design
 
@@ -134,19 +230,14 @@ uv run marcopilot index        # embed all chunks once (~2-3 min on CPU, then ca
 uv run marcopilot search "minimum under keel clearance" --ship-type bulk_carrier
 uv run marcopilot retrieval-check   # compare bm25 / dense / hybrid / hybrid_rerank
 uv run marcopilot ask "Πόσο καιρό φυλάσσεται το Bunker Delivery Note;" --show-sources
+uv run marcopilot eval-retrieval    # golden set, retrieval only
+uv run marcopilot eval              # golden set, end to end (paid API, asks first)
+uv run marcopilot extract-eval      # noon report accuracy (paid API, asks first)
+uv run streamlit run app/streamlit_app.py
 ```
 
-## Roadmap
-
-| Phase | Scope |
-|---|---|
-| 0 | Project setup, config, tests |
-| 1 | Structure-preserving ingestion and chunking |
-| 2 | Hybrid retrieval (BM25 + embeddings) with re-ranking and metadata filters |
-| 3 | Grounded answering with verified citations (Claude API / Ollama) |
-| 4 | Evaluation on a ~50-question golden set, logged in `RESULTS.md` |
-| 5 | Noon report extraction into validated JSON with sanity checks |
-| 6 | Streamlit app, architecture diagram, demo script |
+Answers use `claude-opus-5-5` by default; the model, effort and thresholds are in
+`config/settings.yaml`. The 2-minute demo script is in [`docs/demo_script.md`](docs/demo_script.md).
 
 ## License
 

@@ -1,0 +1,6 @@
+# The app can spend API credit, so it must not be reachable from the local network.
+[server]
+address = "localhost"
+
+[browser]
+gatherUsageStats = false
