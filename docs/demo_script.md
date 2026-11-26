@@ -6,7 +6,7 @@ browser zoom 110 %. Show only the free sources: never put SOLAS or other license
 
 | Time | On screen | Say |
 |---|---|---|
-| 0:00-0:15 | App title, Ask tab | "A superintendent needs an answer they can defend in an audit, not one that just sounds right. I'm a Hellenic Navy officer moving into shipping digitalization, and I built this to answer from regulations with a citation for every claim." |
+| 0:00-0:15 | App title, Ask tab | "A superintendent needs an answer they can defend in an audit, not one that just sounds right. This is the Maritime Regulations Copilot: it answers from regulations and company procedures, with a citation for every claim." |
 | 0:15-0:40 | Click the Greek BDN example. Open the first citation; the sentence is highlighted | "I ask in Greek; the documents are English. It answers in Greek, and each claim opens the exact passage. It also separates what is company procedure from what is regulation." |
 | 0:40-1:00 | Click the MRV 3 000 GT example. Point at the caveat | "The citations aren't written by the AI. It refers to passages by id, the code builds the citation, and it checks each quote word for word. Amendment warnings come from metadata, so they can't be forgotten." |
 | 1:00-1:15 | Click the SOLAS lifeboats example | "SOLAS isn't loaded, because it's copyrighted, so the right answer is 'not found'. Saying that is worth more than a confident guess." |
