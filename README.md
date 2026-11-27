@@ -14,6 +14,17 @@ reproduced from this repository.
 loaded is the original 1993 text, and SOLAS, MARPOL and other licensed conventions are not
 included. Always read the regulation itself.
 
+## Demo
+
+[![2-minute demo of the Maritime Regulations Copilot](https://img.youtube.com/vi/DAPOTvU7jEA/hqdefault.jpg)](https://youtu.be/DAPOTvU7jEA)
+
+**[Watch the 2-minute demo](https://youtu.be/DAPOTvU7jEA)**: a Greek question answered from English
+sources with the exact passage highlighted, an EU MRV answer with amendment warnings, SOLAS
+correctly refused as "not found", a noon report flagged by the speed/distance check, and the
+evaluation results. English narration with English and Greek subtitles. The narration is an AI
+voice and the intro and closing footage is AI-generated; everything in between is a screen
+recording of the app.
+
 ## Results
 
 | Measured on a 55-question golden set (45 answerable, 10 out of scope, English and Greek) | |
