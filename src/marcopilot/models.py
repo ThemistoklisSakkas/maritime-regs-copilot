@@ -39,6 +39,7 @@ class DocumentMeta(_Strict):
     jurisdiction: Jurisdiction
     origin: Origin
     version: str  # human-readable version, e.g. "Consolidated text 2025-01-01"
+    edition: str = ""  # short version shown in every citation, e.g. "consol. 2025-01-01"
     effective_date: date | None = None  # date the loaded text applies from
     ship_types: list[str] = Field(default_factory=lambda: ["all"])
     applicability: str = ""
@@ -62,6 +63,7 @@ class SourceSpec(_Strict):
     path: Path | None = None
     licence: str
     version: str = ""
+    edition: str = ""
     effective_date: date | None = None
     ship_types: list[str] = Field(default_factory=lambda: ["all"])
     applicability: str = ""
@@ -86,6 +88,7 @@ class SourceSpec(_Strict):
             jurisdiction=self.jurisdiction,
             origin=self.origin,
             version=self.version,
+            edition=self.edition,
             effective_date=self.effective_date,
             ship_types=self.ship_types,
             applicability=self.applicability,
@@ -152,7 +155,12 @@ class Chunk(_Strict):
 
     @property
     def citation(self) -> str:
-        parts = [self.meta.short_name, self.location]
+        """E.g. "[SMS-OP-03 (Rev. 4, 2025-09-15), §5 (5.1-5.5)]": the edition says which
+        version of the document the claim rests on, so an auditor can check it at a glance."""
+        source = self.meta.short_name
+        if self.meta.edition:
+            source = f"{source} ({self.meta.edition})"
+        parts = [source, self.location]
         if self.pages:
             parts.append(self.pages)
         return "[" + ", ".join(parts) + "]"

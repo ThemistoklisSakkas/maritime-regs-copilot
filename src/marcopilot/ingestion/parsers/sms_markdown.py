@@ -47,6 +47,7 @@ def parse_sms_file(spec: SourceSpec, path: Path) -> ParsedDocument:
             "title": f"{front.doc_id} {front.title}",
             "short_name": front.doc_id,
             "version": f"Rev. {front.revision}",
+            "edition": f"Rev. {front.revision}, {front.effective_date.isoformat()}",
             "effective_date": front.effective_date,
             "ship_types": front.applies_to,
         }

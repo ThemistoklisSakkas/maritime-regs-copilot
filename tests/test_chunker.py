@@ -35,6 +35,17 @@ def test_short_unit_is_one_chunk_with_full_citation(make_spec):
     assert chunk.context_header == "TEST | Chapter II - Monitoring > Article 9 Monitoring"
 
 
+def test_citation_names_the_edition_when_known(make_spec):
+    unit = _unit([Paragraph(label="1", text="1. Short rule.")])
+    doc = _doc(make_spec, [unit])
+    meta = doc.meta.model_copy(update={"edition": "Rev. 4, 2025-09-15"})
+    doc = doc.model_copy(update={"meta": meta})
+    [chunk] = chunk_unit(doc, unit, CONFIG)
+    assert chunk.citation == "[TEST (Rev. 4, 2025-09-15), Article 9(1)]"
+    # The edition is for people reading the citation; retrieval text stays the same.
+    assert chunk.context_header == "TEST | Chapter II - Monitoring > Article 9 Monitoring"
+
+
 def test_long_unit_splits_at_paragraphs_and_respects_budget(make_spec):
     paragraphs = [
         Paragraph(label=str(i), text=f"{i}. " + " ".join(_sentence(i * 10 + k) for k in range(3)))

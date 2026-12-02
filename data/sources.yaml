@@ -19,6 +19,7 @@ sources:
     url: http://publications.europa.eu/resource/celex/32023R1805
     licence: "(c) European Union, https://eur-lex.europa.eu. Reuse authorised under Commission Decision 2011/833/EU."
     version: "OJ L 234, 22.9.2023 (original text)"
+    edition: "OJ 22.9.2023"
     effective_date: 2025-01-01
     ship_types: [cargo, passenger]
     applicability: "Ships above 5 000 GT transporting passengers or cargo for commercial purposes, regardless of flag (Art. 2)."
@@ -36,6 +37,7 @@ sources:
     url: http://publications.europa.eu/resource/celex/02015R0757-20250101
     licence: "(c) European Union, https://eur-lex.europa.eu. Reuse authorised under Commission Decision 2011/833/EU."
     version: "Consolidated text 2025-01-01"
+    edition: "consol. 2025-01-01"
     effective_date: 2025-01-01
     ship_types: [cargo, passenger, offshore]
     applicability: "Ships of 5 000 GT and above; from 1 January 2025 also general cargo ships 400-5 000 GT and offshore ships (Art. 2)."
@@ -53,6 +55,7 @@ sources:
     url: http://publications.europa.eu/resource/celex/02003L0087-20240301
     licence: "(c) European Union, https://eur-lex.europa.eu. Reuse authorised under Commission Decision 2011/833/EU."
     version: "Consolidated text 2024-03-01 (Articles 3g-3gg only)"
+    edition: "consol. 2024-03-01"
     effective_date: 2024-03-01
     ship_types: [cargo, passenger, offshore]
     applicability: "Shipping companies for ships within the scope of the EU MRV Regulation; phased surrender obligation (Art. 3gb)."
@@ -73,6 +76,7 @@ sources:
     url: https://www.ecfr.gov/api/versioner/v1/full/2026-10-27/title-33.xml?part=151
     licence: "US Government work, public domain (eCFR, ecfr.gov)."
     version: "eCFR as of 2026-10-27"
+    edition: "eCFR 2026-10-27"
     effective_date: 2026-10-27
     ship_types: [all]
 
@@ -86,6 +90,7 @@ sources:
     url: https://www.ecfr.gov/api/versioner/v1/full/2026-10-27/title-33.xml?part=160
     licence: "US Government work, public domain (eCFR, ecfr.gov)."
     version: "eCFR as of 2026-10-27"
+    edition: "eCFR 2026-10-27"
     effective_date: 2026-10-27
     ship_types: [all]
 
@@ -99,6 +104,7 @@ sources:
     url: https://www.ecfr.gov/api/versioner/v1/full/2026-10-27/title-33.xml?part=164
     licence: "US Government work, public domain (eCFR, ecfr.gov)."
     version: "eCFR as of 2026-10-27"
+    edition: "eCFR 2026-10-27"
     effective_date: 2026-10-27
     ship_types: [all]
     applicability: "Mainly self-propelled vessels of 1600 GT or more in US navigable waters (§ 164.01)."
@@ -113,6 +119,7 @@ sources:
     url: https://www.ecfr.gov/api/versioner/v1/full/2026-10-27/title-46.xml?part=4
     licence: "US Government work, public domain (eCFR, ecfr.gov)."
     version: "eCFR as of 2026-10-27"
+    edition: "eCFR 2026-10-27"
     effective_date: 2026-10-27
     ship_types: [all]
 
@@ -128,6 +135,7 @@ sources:
     url: https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/AssemblyDocuments/A.741(18).pdf
     licence: "(c) International Maritime Organization. Publicly available on imo.org; not redistributed in this repository."
     version: "Resolution A.741(18), adopted 4 November 1993 (original text, without later amendments)"
+    edition: "A.741(18), 1993 text"
     effective_date: 1993-11-04
     ship_types: [all]
     known_amendments: [MSC.104(73), MSC.179(79), MSC.195(80), MSC.273(85), MSC.353(92)]
@@ -151,6 +159,7 @@ sources:
     url: https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MEPCDocuments/MEPC.352(78).pdf
     licence: "(c) International Maritime Organization. Publicly available on imo.org; not redistributed in this repository."
     version: "Resolution MEPC.352(78), adopted 10 June 2022"
+    edition: "MEPC.352(78), 2022"
     effective_date: 2022-06-10
     ship_types: [cargo, passenger]
     applicability: "Ships to which chapter 4 of MARPOL Annex VI applies (CII: 5 000 GT and above)."

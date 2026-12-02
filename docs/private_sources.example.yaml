@@ -18,6 +18,7 @@ sources:
     path: SOLAS_consolidated_2024.pdf
     licence: "Licensed copy owned by the user. Not for redistribution."
     version: "SOLAS Consolidated Edition 2024"
+    edition: "consol. ed. 2024"  # short version shown in every citation
     effective_date: 2024-01-01
     ship_types: [all]
     notes: "Check amendments that entered into force after the edition date."

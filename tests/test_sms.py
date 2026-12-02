@@ -45,6 +45,7 @@ def test_front_matter_overrides_document_metadata(tmp_path, sms_spec):
     doc = parse_sms_file(sms_spec, path)
     assert doc.meta.doc_id == "SMS-OP-99"
     assert doc.meta.version == "Rev. 2"
+    assert doc.meta.edition == "Rev. 2, 2026-01-01"
     assert doc.meta.effective_date == date(2026, 1, 1)
     assert doc.meta.ship_types == ["bulk_carrier"]
 

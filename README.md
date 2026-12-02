@@ -2,7 +2,7 @@
 
 A retrieval-augmented assistant that answers questions on maritime regulations and company
 SMS procedures **only from loaded documents**, with an exact citation for every claim
-(`[Source, Regulation/Article, page]`), and says "not found in the loaded documents" instead
+(`[Source (edition), Regulation/Article, page]`, e.g. `[SMS-OP-03 (Rev. 4, 2025-09-15), §5 (5.1-5.5)]`), and says "not found in the loaded documents" instead
 of guessing.
 
 It also turns noon reports into validated JSON and flags the ones that do not add up. Built as a
